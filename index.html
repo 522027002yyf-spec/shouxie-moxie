@@ -1,0 +1,1127 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="data:," />
+    <title>手写默写单词</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <style>
+      :root{
+        --bg:#e8f3ef;
+        --surface:#ffffff;
+        --ink:#16302a;
+        --ink-soft:#43564f;
+        --muted:#7d9189;
+        --line:#d3e4dc;
+        --line-strong:#b3cfc2;
+        --accent:#0e7a6d;
+        --accent-dark:#0a5c52;
+        --accent-soft:#d7eee7;
+        --indigo:#2f6690;
+        --indigo-soft:#e2edf6;
+        --good:#178a4c;
+        --good-soft:#e2f4e9;
+        --bad:#d64545;
+        --radius:14px;
+        color-scheme: light;
+      }
+      *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+      html,body{ margin:0; padding:0; }
+      body{
+        background:var(--bg);
+        color:var(--ink);
+        font-family:"Noto Sans SC","Noto Sans JP",-apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif;
+        line-height:1.5;
+        padding:16px 14px 40px;
+      }
+      .jp{ font-family:"Noto Sans JP","Noto Sans SC",sans-serif; }
+      main{ max-width:640px; margin:0 auto; }
+      button{
+        font-family:inherit; cursor:pointer; border:none; background:none; color:inherit;
+        min-height:48px; font-size:16px;
+      }
+      .hidden{ display:none !important; }
+
+      /* ---------- 首页 ---------- */
+      .lead{ font-size:15px; color:var(--ink-soft); margin:2px 2px 18px; }
+      .sec-label{ font-size:13px; font-weight:700; color:var(--muted); letter-spacing:.08em; margin:22px 2px 10px; }
+      .sec-label:first-of-type{ margin-top:0; }
+
+      .bank-list{ display:flex; flex-direction:column; gap:10px; }
+      .bank-card{
+        display:flex; align-items:center; gap:12px; text-align:left; width:100%;
+        background:var(--surface); border:2px solid var(--line); border-radius:var(--radius);
+        padding:16px; min-height:64px;
+      }
+      .bank-card.sel{ border-color:var(--accent); background:#f0faf6; }
+      .bank-card .radio{
+        flex:0 0 auto; width:22px; height:22px; border-radius:50%;
+        border:2px solid var(--line-strong); position:relative; background:#fff;
+      }
+      .bank-card.sel .radio{ border-color:var(--accent); }
+      .bank-card.sel .radio::after{
+        content:""; position:absolute; inset:4px; border-radius:50%; background:var(--accent);
+      }
+      .bank-card .b-name{ font-size:19px; font-weight:700; }
+      .bank-card .b-sub{ font-size:13px; color:var(--muted); margin-top:2px; }
+      .bank-card .b-count{
+        margin-left:auto; flex:0 0 auto; font-size:13px; font-weight:700; color:var(--indigo);
+        background:var(--indigo-soft); border-radius:999px; padding:4px 10px;
+      }
+
+      .wordlist-toggle{
+        width:100%; margin-top:10px; background:var(--surface); border:1.5px dashed var(--line-strong);
+        border-radius:var(--radius); font-size:15px; font-weight:500; color:var(--ink-soft);
+        display:flex; align-items:center; justify-content:center; gap:6px;
+      }
+      .wordlist{
+        margin-top:10px; background:var(--surface); border:1px solid var(--line);
+        border-radius:var(--radius); overflow:hidden;
+      }
+      .wordlist ol{ margin:0; padding:6px 0; list-style:none; max-height:46vh; overflow-y:auto; }
+      .wordlist li{
+        display:flex; gap:10px; align-items:baseline; padding:7px 14px;
+        border-bottom:1px solid #e3efeb; font-size:15px;
+      }
+      .wordlist li:last-child{ border-bottom:none; }
+      .wordlist .no{ flex:0 0 2em; color:var(--muted); font-size:13px; text-align:right; }
+      .wordlist .w-jp{ font-weight:700; white-space:nowrap; }
+      .wordlist .w-kana{ color:var(--indigo); font-size:14px; white-space:nowrap; }
+      .wordlist .w-cn{ color:var(--ink-soft); margin-left:auto; text-align:right; }
+
+      .seg{ display:flex; background:#d9eae2; border-radius:12px; padding:4px; gap:4px; }
+      .seg button{
+        flex:1; border-radius:9px; font-size:16px; font-weight:500; color:var(--ink-soft);
+        min-height:46px; padding:0 6px;
+      }
+      .seg button.sel{ background:var(--surface); color:var(--ink); font-weight:700; box-shadow:0 1px 4px rgba(30,25,10,.14); }
+
+      .btn-start{
+        width:100%; margin-top:28px; background:var(--accent); color:#fff;
+        font-size:20px; font-weight:700; border-radius:var(--radius); min-height:58px;
+        box-shadow:0 3px 10px rgba(14,122,109,.30);
+      }
+      .btn-start:active{ background:var(--accent-dark); }
+      .home-note{ margin-top:14px; font-size:13px; color:var(--muted); text-align:center; line-height:1.7; }
+
+      /* ---------- 答题页 ---------- */
+      .quiz-top{ display:flex; align-items:center; gap:10px; }
+      .btn-quit{
+        min-height:40px; padding:0 12px; font-size:14px; color:var(--ink-soft);
+        background:var(--surface); border:1px solid var(--line); border-radius:10px; flex:0 0 auto;
+      }
+      .prog-text{ font-size:15px; font-weight:700; white-space:nowrap; }
+      .score-text{ margin-left:auto; font-size:15px; color:var(--ink-soft); white-space:nowrap; }
+      .score-text b{ color:var(--good); font-size:17px; }
+      .prog-bar{ height:8px; background:#d3e6dd; border-radius:99px; margin-top:10px; overflow:hidden; }
+      .prog-bar i{ display:block; height:100%; background:var(--accent); border-radius:99px; transition:width .3s ease; width:0%; }
+
+      .prompt-card{
+        margin-top:16px; background:var(--surface); border:1px solid var(--line);
+        border-radius:var(--radius); padding:20px 16px 22px; text-align:center;
+      }
+      .prompt-label{ font-size:13px; color:var(--muted); letter-spacing:.15em; font-weight:700; }
+      .prompt-cn{ font-size:38px; font-weight:900; line-height:1.3; margin-top:8px; word-break:break-all; }
+      .prompt-hint{ font-size:13px; color:var(--muted); margin-top:8px; }
+
+      /* 已写出的字：识别成功一个就追加一个，不预先显示格子数 */
+      .slots{ display:flex; flex-wrap:wrap; gap:8px; justify-content:center; align-items:center; margin-top:16px; min-height:54px; }
+      .slots .slots-placeholder{ font-size:14px; color:var(--muted); letter-spacing:.06em; }
+      .slot{
+        min-width:46px; height:54px; padding:0 7px; border:2px solid var(--indigo); border-radius:10px;
+        display:flex; align-items:center; justify-content:center;
+        font-size:30px; font-weight:700; background:var(--indigo-soft); color:var(--ink);
+        animation:pop .18s ease;
+      }
+      .slots.all-good .slot{ border-color:var(--good); background:var(--good-soft); }
+      .canvas-wrap.shake{ animation:shake .3s ease; }
+      @keyframes pop{ 0%{ transform:scale(.8); } 100%{ transform:scale(1); } }
+      @keyframes shake{ 0%,100%{ transform:translateX(0); } 25%{ transform:translateX(-4px); } 75%{ transform:translateX(4px); } }
+      @media (prefers-reduced-motion: reduce){
+        .slot,.canvas-wrap.shake{ animation:none; }
+      }
+      .char-status{ min-height:24px; text-align:center; font-size:15px; color:var(--muted); margin-top:10px; }
+      .char-status.err{ color:var(--bad); font-weight:700; }
+      .char-status.ok{ color:var(--good); font-weight:700; }
+
+      .canvas-wrap{
+        margin-top:10px; background:var(--surface); border:1.5px solid var(--line-strong);
+        border-radius:var(--radius); overflow:hidden; position:relative;
+        max-width:400px; margin-left:auto; margin-right:auto;
+      }
+      .canvas-wrap::before,.canvas-wrap::after{
+        content:""; position:absolute; pointer-events:none; z-index:0;
+      }
+      .canvas-wrap::before{ left:50%; top:0; bottom:0; border-left:1.5px dashed #cfe0d7; }
+      .canvas-wrap::after{ top:50%; left:0; right:0; border-top:1.5px dashed #cfe0d7; }
+      canvas#pad{ display:block; width:100%; height:360px; touch-action:none; position:relative; z-index:1; }
+      .canvas-empty-hint{
+        position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+        color:#a9c6ba; font-size:17px; pointer-events:none; z-index:0; letter-spacing:.1em;
+      }
+
+      .pad-tools{ display:flex; gap:10px; margin-top:12px; max-width:400px; margin-left:auto; margin-right:auto; }
+      .btn-tool{
+        flex:1; background:var(--surface); border:1.5px solid var(--line-strong); border-radius:12px;
+        font-size:16px; font-weight:500; min-height:50px;
+      }
+      .btn-tool:active{ background:#eef6f2; }
+      .btn-selfeval{
+        width:100%; margin-top:6px; font-size:15px; color:var(--indigo); min-height:44px; font-weight:500;
+      }
+
+      /* 反馈区 */
+      .feedback{ margin-top:14px; border-radius:var(--radius); padding:18px 16px; text-align:center; }
+      .feedback.good{ background:var(--good-soft); border:1.5px solid #b7dfc6; }
+      .feedback.bad{ background:#fdeeee; border:1.5px solid #f0c4c4; }
+      .feedback.neutral{ background:var(--indigo-soft); border:1.5px solid #bfd6ea; }
+      .fb-mark{ font-size:34px; line-height:1; }
+      .fb-title{ font-size:20px; font-weight:900; margin-top:6px; }
+      .feedback.good .fb-title{ color:var(--good); }
+      .feedback.bad .fb-title{ color:var(--bad); }
+      .fb-answer{ margin-top:10px; }
+      .fb-answer .a-kanji{ font-size:34px; font-weight:700; line-height:1.25; }
+      .fb-answer .a-kana{ font-size:20px; color:var(--indigo); margin-top:2px; }
+      .fb-answer .a-cn{ font-size:15px; color:var(--ink-soft); margin-top:4px; }
+      .fb-recog{ margin-top:10px; font-size:14px; color:var(--muted); }
+      .fb-recog .jp{ color:var(--ink-soft); font-weight:500; }
+      .fb-btns{ display:flex; gap:10px; margin-top:16px; }
+      .btn-next{
+        flex:1; background:var(--ink); color:#fff; font-size:18px; font-weight:700;
+        border-radius:12px; min-height:52px;
+      }
+      .btn-yes{
+        flex:1; background:var(--good); color:#fff; font-size:17px; font-weight:700;
+        border-radius:12px; min-height:52px;
+      }
+      .btn-no{
+        flex:1; background:var(--surface); color:var(--bad); border:1.5px solid var(--bad);
+        font-size:17px; font-weight:700; border-radius:12px; min-height:52px;
+      }
+      .btn-override{
+        width:100%; margin-top:8px; font-size:14px; color:var(--muted); min-height:40px;
+      }
+      .judging{ text-align:center; color:var(--muted); font-size:15px; margin-top:14px; }
+
+      /* ---------- 结束页 ---------- */
+      .done-card{
+        background:var(--surface); border:1px solid var(--line); border-radius:var(--radius);
+        padding:26px 18px; text-align:center; margin-top:6px;
+      }
+      .done-score{ font-size:52px; font-weight:900; line-height:1.1; }
+      .done-score small{ font-size:24px; color:var(--muted); font-weight:700; }
+      .done-pct{ font-size:17px; color:var(--ink-soft); margin-top:6px; }
+      .done-msg{ font-size:16px; margin-top:10px; font-weight:500; }
+      .wrong-title{ font-size:16px; font-weight:700; margin:24px 2px 10px; text-align:left; }
+      .wrong-list{ background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; }
+      .wrong-list .row{
+        display:flex; gap:10px; align-items:baseline; padding:10px 14px; font-size:16px;
+        border-bottom:1px solid #e3efeb;
+      }
+      .wrong-list .row:last-child{ border-bottom:none; }
+      .wrong-list .w-jp{ font-weight:700; white-space:nowrap; }
+      .wrong-list .w-kana{ color:var(--indigo); font-size:14px; white-space:nowrap; }
+      .wrong-list .w-cn{ color:var(--ink-soft); margin-left:auto; text-align:right; font-size:15px; }
+      .all-right{
+        background:var(--good-soft); border:1.5px solid #b7dfc6; color:var(--good);
+        border-radius:var(--radius); padding:16px; text-align:center; font-size:17px; font-weight:700; margin-top:20px;
+      }
+      .done-btns{ display:flex; flex-direction:column; gap:10px; margin-top:22px; }
+      .btn-wrong-practice{
+        background:var(--accent); color:#fff; font-size:18px; font-weight:700;
+        border-radius:12px; min-height:54px;
+      }
+      .btn-again{
+        background:var(--surface); border:1.5px solid var(--line-strong); font-size:17px; font-weight:500;
+        border-radius:12px; min-height:52px;
+      }
+      .btn-home{
+        background:none; color:var(--indigo); font-size:16px; font-weight:500; min-height:48px;
+      }
+      @media (max-width:380px){
+        .prompt-cn{ font-size:32px; }
+        canvas#pad{ height:320px; }
+        .slot{ min-width:40px; height:48px; font-size:26px; }
+        .slots{ min-height:48px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <!-- ============ 首页 ============ -->
+      <section id="view-home">
+        <p class="lead">看中文意思，在大格子里一个字一个字手写日语——写一个字就识别一个字，写假名可以，写汉字也可以，整词写完自动判对错。</p>
+
+        <p class="sec-label">选词库</p>
+        <div class="bank-list" id="bank-list"></div>
+        <button class="wordlist-toggle" id="wordlist-toggle" type="button">▾ 查看完整词表</button>
+        <div class="wordlist hidden" id="wordlist"></div>
+
+        <p class="sec-label">出题顺序</p>
+        <div class="seg" id="seg-order">
+          <button type="button" data-order="seq" class="sel">顺序练习</button>
+          <button type="button" data-order="rand">随机练习</button>
+        </div>
+
+        <p class="sec-label">这一轮练多少个</p>
+        <div class="seg" id="seg-count">
+          <button type="button" data-count="10">10 个</button>
+          <button type="button" data-count="20" class="sel">20 个</button>
+          <button type="button" data-count="50">50 个</button>
+          <button type="button" data-count="all">全部</button>
+        </div>
+
+        <button class="btn-start" id="btn-start" type="button">开始默写</button>
+        <p class="home-note">写错的字会当场提示、重写那个字就行；<br />识别不了的时候可以看答案自己评。</p>
+      </section>
+
+      <!-- ============ 答题页 ============ -->
+      <section id="view-quiz" class="hidden">
+        <div class="quiz-top">
+          <button class="btn-quit" id="btn-quit" type="button">✕ 退出</button>
+          <span class="prog-text" id="prog-text">第 1 / 20 题</span>
+          <span class="score-text">得分 <b id="score-num">0</b></span>
+        </div>
+        <div class="prog-bar"><i id="prog-fill"></i></div>
+
+        <div class="prompt-card">
+          <div class="prompt-label">中文意思</div>
+          <div class="prompt-cn" id="prompt-cn">—</div>
+          <div class="prompt-hint">一个字一个字写——假名、汉字都可以</div>
+          <div class="slots jp" id="slots"></div>
+        </div>
+
+        <div class="char-status" id="char-status">在下面大格子里写第一个字</div>
+
+        <div class="canvas-wrap" id="canvas-wrap">
+          <div class="canvas-empty-hint" id="canvas-hint">在这里写一个字</div>
+          <canvas id="pad"></canvas>
+        </div>
+
+        <div id="write-area">
+          <div class="pad-tools">
+            <button class="btn-tool" id="btn-undo" type="button">↩ 撤销一笔</button>
+            <button class="btn-tool" id="btn-clear" type="button">清除重写</button>
+          </div>
+          <button class="btn-selfeval" id="btn-look" type="button">不会写 / 想自评？直接看答案</button>
+        </div>
+
+        <p class="judging hidden" id="judging">正在识别你的字迹…</p>
+        <div id="feedback"></div>
+      </section>
+
+      <!-- ============ 结束页 ============ -->
+      <section id="view-done" class="hidden">
+        <div class="done-card">
+          <div class="done-score"><span id="done-score">0</span><small> / <span id="done-total">0</span></small></div>
+          <div class="done-pct" id="done-pct"></div>
+          <div class="done-msg" id="done-msg"></div>
+        </div>
+        <div id="done-wrong-wrap"></div>
+        <div class="done-btns">
+          <button class="btn-wrong-practice hidden" id="btn-wrong-practice" type="button">只练错词</button>
+          <button class="btn-again" id="btn-again" type="button">再练一轮（同词库）</button>
+          <button class="btn-home" id="btn-home" type="button">回首页换词库</button>
+        </div>
+      </section>
+    </main>
+
+    <script>
+    "use strict";
+    /* 词条格式：[汉字写法, 假名读法, 中文意思]；只有假名的词，汉字字段 = 假名本身 */
+    var BANKS = {
+      day22: {
+        name: "Day 22 · 100词",
+        sub: "真题高频词 · 2026-11-28",
+        words: [
+          ["西洋","せいよう","西洋、西方"],
+          ["苦しい","くるしい","痛苦、难受"],
+          ["他人","たにん","别人、外人"],
+          ["腹痛","ふくつう","腹痛、肚子痛"],
+          ["終点","しゅうてん","终点"],
+          ["帯","おび","腰带（和服带子）"],
+          ["郵便","ゆうびん","邮政、邮件"],
+          ["辺り","あたり","附近、周围"],
+          ["図","ず","图、图表"],
+          ["減る","へる","减少"],
+          ["歩道","ほどう","人行道"],
+          ["打つ","うつ","打、敲击"],
+          ["性格","せいかく","性格"],
+          ["配る","くばる","分发、散发"],
+          ["石油","せきゆ","石油"],
+          ["父母","ふぼ","父母"],
+          ["主要","しゅよう","主要"],
+          ["加熱","かねつ","加热"],
+          ["深い","ふかい","深"],
+          ["感情的","かんじょうてき","情绪化的、感情用事的"],
+          ["順番","じゅんばん","顺序、次序"],
+          ["左右","さゆう","左右"],
+          ["負ける","まける","输、败"],
+          ["過去","かこ","过去"],
+          ["逆","ぎゃく","相反、倒置"],
+          ["割る","わる","打破、弄碎"],
+          ["基本","きほん","基本"],
+          ["最初","さいしょ","最初、开头"],
+          ["返す","かえす","归还"],
+          ["包丁","ほうちょう","菜刀"],
+          ["適当","てきとう","适当；敷衍、草率"],
+          ["解く","とく","解（题）、解开"],
+          ["腰","こし","腰"],
+          ["翌週","よくしゅう","下周"],
+          ["方向","ほうこう","方向"],
+          ["規則","きそく","规则"],
+          ["汚す","よごす","弄脏"],
+          ["選手","せんしゅ","选手、运动员"],
+          ["月末","げつまつ","月末"],
+          ["裏","うら","背面、反面"],
+          ["朝刊","ちょうかん","晨报"],
+          ["広場","ひろば","广场"],
+          ["帰宅","きたく","回家"],
+          ["細かい","こまかい","细小、详细；零碎"],
+          ["空","から","空的、空无一物"],
+          ["会費","かいひ","会费"],
+          ["小型","こがた","小型"],
+          ["疑う","うたがう","怀疑"],
+          ["細い","ほそい","细"],
+          ["退院","たいいん","出院"],
+          ["夫婦","ふうふ","夫妇"],
+          ["留守","るす","不在家"],
+          ["高価","こうか","价格高、高价"],
+          ["短気","たんき","性急、急性子"],
+          ["焼く","やく","烤、烧"],
+          ["制服","せいふく","制服"],
+          ["薬局","やっきょく","药房、药局"],
+          ["容器","ようき","容器"],
+          ["比べる","くらべる","比较"],
+          ["複数","ふくすう","复数、多个"],
+          ["血圧","けつあつ","血压"],
+          ["夕日","ゆうひ","夕阳"],
+          ["件","けん","事件、事项"],
+          ["横断","おうだん","横穿、横断"],
+          ["吸う","すう","吸、吮吸"],
+          ["胃","い","胃"],
+          ["笑顔","えがお","笑脸"],
+          ["一般的","いっぱんてき","一般的"],
+          ["情報","じょうほう","信息、情报"],
+          ["角","かど","角、拐角"],
+          ["包む","つつむ","包、包裹"],
+          ["計算","けいさん","计算"],
+          ["記録","きろく","记录"],
+          ["広告","こうこく","广告"],
+          ["冷える","ひえる","变冷、冷却"],
+          ["検査","けんさ","检查"],
+          ["確か","たしか","确实、的确"],
+          ["絵画","かいが","绘画"],
+          ["秒","びょう","秒"],
+          ["残り","のこり","剩余、剩下"],
+          ["増減","ぞうげん","增减"],
+          ["生える","はえる","生长、长出"],
+          ["郵送","ゆうそう","邮寄"],
+          ["命令","めいれい","命令"],
+          ["予想","よそう","预想、预测"],
+          ["呼吸","こきゅう","呼吸"],
+          ["駐車","ちゅうしゃ","停车"],
+          ["逃げる","にげる","逃跑、逃走"],
+          ["重ねる","かさねる","叠放、重叠"],
+          ["企業","きぎょう","企业"],
+          ["一流","いちりゅう","一流"],
+          ["退屈","たいくつ","无聊、乏味"],
+          ["避難","ひなん","避难、疏散"],
+          ["暗記","あんき","背诵、记背"],
+          ["得意","とくい","擅长、拿手"],
+          ["欠点","けってん","缺点"],
+          ["納得","なっとく","理解、信服"],
+          ["詳しい","くわしい","详细、熟悉"],
+          ["与える","あたえる","给予"],
+          ["指定","してい","指定"]
+        ]
+      },
+      day23: {
+        name: "Day 23 · 100词",
+        sub: "真题高频词 · 2026-11-29",
+        words: [
+          ["泣く","なく","哭"],
+          ["残す","のこす","留下、剩下"],
+          ["横","よこ","横、旁边"],
+          ["家具","かぐ","家具"],
+          ["産業","さんぎょう","产业"],
+          ["断る","ことわる","拒绝、谢绝"],
+          ["復習","ふくしゅう","复习"],
+          ["難しい","むずかしい","难、困难"],
+          ["現在","げんざい","现在、目前"],
+          ["丸い","まるい","圆的"],
+          ["有名","ゆうめい","有名"],
+          ["自然","しぜん","自然"],
+          ["悲しい","かなしい","悲伤、难过"],
+          ["勤める","つとめる","工作、任职"],
+          ["低い","ひくい","低、矮"],
+          ["降りる","おりる","下车、下来"],
+          ["法律","ほうりつ","法律"],
+          ["心配","しんぱい","担心"],
+          ["必ず","かならず","一定、必定"],
+          ["短い","みじかい","短"],
+          ["黒板","こくばん","黑板"],
+          ["娘","むすめ","女儿"],
+          ["暖かい","あたたかい","暖和"],
+          ["さっき","さっき","刚才"],
+          ["キッチン","キッチン","厨房"],
+          ["そろそろ","そろそろ","快要、差不多该…了"],
+          ["バック","バック","后退、倒车"],
+          ["売り切れる","うりきれる","卖光、售罄"],
+          ["カーブ","カーブ","弯道、转弯"],
+          ["ゆるい","ゆるい","宽松、松的"],
+          ["案","あん","主意、方案"],
+          ["黙る","だまる","沉默、不说话"],
+          ["ベスト","ベスト","最好的"],
+          ["配達","はいたつ","送货、投递"],
+          ["怒鳴る","どなる","大声吼叫"],
+          ["ずいぶん","ずいぶん","相当、很"],
+          ["不安","ふあん","不安"],
+          ["スケジュール","スケジュール","日程、计划表"],
+          ["普段","ふだん","平时、平常"],
+          ["グラウンド","グラウンド","运动场、操场"],
+          ["甥","おい","外甥、侄子（姐姐的儿子）"],
+          ["触れる","ふれる","触摸、碰"],
+          ["機会","きかい","机会"],
+          ["きつい","きつい","紧、吃力、辛苦"],
+          ["様々","さまざまな","各种各样"],
+          ["絶対","ぜったい","绝对"],
+          ["おしまい","おしまい","结束、完了"],
+          ["サボる","サボる","逃学、偷懒、旷课"],
+          ["台所","だいどころ","厨房"],
+          ["会社","かいしゃ","公司"],
+          ["素晴らしい","すばらしい","极好的、出色的"],
+          ["曲がる","まがる","拐弯、弯曲"],
+          ["つまらない","つまらない","无聊、没意思"],
+          ["アイデア","アイデア","主意、点子"],
+          ["届ける","とどける","送到、递送"],
+          ["大きさ","おおきさ","大小、尺寸"],
+          ["覚える","おぼえる","记住、背下来"],
+          ["あげる","あげる","给（别人）"],
+          ["非常に","ひじょうに","非常、极其"],
+          ["予定","よてい","预定、计划"],
+          ["運動場","うんどうじょう","运动场"],
+          ["チャンス","チャンス","机会"],
+          ["大変","たいへん","很、非常；辛苦"],
+          ["いろいろな","いろいろな","各种各样的"],
+          ["知らせる","しらせる","通知、告诉"],
+          ["仲","なか","关系（好）"],
+          ["想像","そうぞう","想象"],
+          ["振る","ふる","挥（手）、摇"],
+          ["きちんと","きちんと","整齐地、好好地"],
+          ["感覚","かんかく","感觉"],
+          ["おたがいに","おたがいに","互相、彼此"],
+          ["制限","せいげん","限制"],
+          ["舐める","なめる","舔、尝"],
+          ["だるい","だるい","乏力、疲倦"],
+          ["平気","へいき","不在乎、没关系"],
+          ["握る","にぎる","握住"],
+          ["修理","しゅうり","修理"],
+          ["目的","もくてき","目的"],
+          ["変化","へんか","变化"],
+          ["内容","ないよう","内容"],
+          ["活動","かつどう","活动"],
+          ["落ち着く","おちつく","镇静、安定"],
+          ["ぐっすり","ぐっすり","酣睡、熟睡"],
+          ["知識","ちしき","知识"],
+          ["響く","ひびく","回响、响彻"],
+          ["完成","かんせい","完成"],
+          ["慌てる","あわてる","慌张、着急"],
+          ["実物","じつぶつ","实物"],
+          ["診察","しんさつ","诊察、看病"],
+          ["行き先","いきさき","目的地、去向"],
+          ["共通","きょうつう","共同、共有"],
+          ["詰める","つめる","装进、塞满"],
+          ["進歩","しんぽ","进步"],
+          ["話しかける","はなしかける","搭话、主动说话"],
+          ["交流","こうりゅう","交流"],
+          ["にこにこ","にこにこ","笑眯眯地"],
+          ["参加","さんか","参加"],
+          ["盛ん","さかん","盛行、兴旺"],
+          ["整理","せいり","整理"],
+          ["通り過ぎる","とおりすぎる","经过、路过"]
+        ]
+      }
+    };
+
+    /* ================= 状态 ================= */
+    var selBank = "day22";
+    var selOrder = "seq";
+    var selCount = 20;
+
+    var session = null; // { words:[{kanji,kana,cn}], idx, score, wrongs:[], sourceKey }
+    var judged = false; // 当前题是否已判（防重复计分）
+    var writtenChars = []; // 本题已识别成功的字（按写出的形式显示）
+    var kanaPos = 0;       // 假名通道进度
+    var kanjiPos = 0;      // 汉字通道进度
+    var kanaAlive = true;  // 假名写法还走得通
+    var kanjiAlive = true; // 汉字写法还走得通
+    var charMistakes = 0;  // 本题写错过的字数
+    var recognizing = false; // 正在识别当前字
+    var recogTimer = null;   // 停笔后自动识别的计时器
+    var pendingFail = false; // 当前字的笔迹已识别过一次但没对上（可能只是还没写完，不清屏、不算错，等补完笔画再识别）
+
+    function $(id){ return document.getElementById(id); }
+    function wordObj(a){ return { kanji:a[0], kana:a[1], cn:a[2] }; }
+    function shuffle(arr){
+      var a = arr.slice();
+      for (var i = a.length - 1; i > 0; i--){
+        var j = Math.floor(Math.random() * (i + 1));
+        var t = a[i]; a[i] = a[j]; a[j] = t;
+      }
+      return a;
+    }
+
+    /* ================= 首页 ================= */
+    function renderBanks(){
+      var wrap = $("bank-list");
+      wrap.innerHTML = "";
+      Object.keys(BANKS).forEach(function(key){
+        var b = BANKS[key];
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "bank-card" + (key === selBank ? " sel" : "");
+        btn.innerHTML = '<span class="radio"></span><span><span class="b-name"></span><span class="b-sub" style="display:block"></span></span><span class="b-count">100 词</span>';
+        btn.querySelector(".b-name").textContent = b.name;
+        btn.querySelector(".b-sub").textContent = b.sub;
+        btn.addEventListener("click", function(){
+          selBank = key;
+          renderBanks();
+          renderWordlist();
+        });
+        wrap.appendChild(btn);
+      });
+    }
+    function renderWordlist(){
+      var box = $("wordlist");
+      var b = BANKS[selBank];
+      var html = "<ol>";
+      b.words.forEach(function(w, i){
+        html += '<li><span class="no">' + (i + 1) + '</span>' +
+          '<span class="w-jp jp"></span>' +
+          (w[0] !== w[1] ? '<span class="w-kana jp"></span>' : '') +
+          '<span class="w-cn"></span></li>';
+      });
+      html += "</ol>";
+      box.innerHTML = html;
+      var lis = box.querySelectorAll("li");
+      b.words.forEach(function(w, i){
+        lis[i].querySelector(".w-jp").textContent = w[0];
+        var k = lis[i].querySelector(".w-kana");
+        if (k) k.textContent = w[1];
+        lis[i].querySelector(".w-cn").textContent = w[2];
+      });
+    }
+    $("wordlist-toggle").addEventListener("click", function(){
+      var box = $("wordlist");
+      var open = box.classList.toggle("hidden") === false;
+      this.textContent = open ? "▴ 收起词表" : "▾ 查看完整词表";
+    });
+    function bindSeg(id, attr, cb){
+      $(id).addEventListener("click", function(e){
+        var btn = e.target.closest("button");
+        if (!btn) return;
+        var btns = this.querySelectorAll("button");
+        for (var i = 0; i < btns.length; i++) btns[i].classList.remove("sel");
+        btn.classList.add("sel");
+        cb(btn.getAttribute(attr));
+      });
+    }
+    bindSeg("seg-order", "data-order", function(v){ selOrder = v; });
+    bindSeg("seg-count", "data-count", function(v){ selCount = (v === "all") ? "all" : parseInt(v, 10); });
+
+    /* ================= 视图切换 ================= */
+    function show(view){
+      $("view-home").classList.toggle("hidden", view !== "home");
+      $("view-quiz").classList.toggle("hidden", view !== "quiz");
+      $("view-done").classList.toggle("hidden", view !== "done");
+      window.scrollTo(0, 0);
+    }
+
+    /* ================= 开始一轮 ================= */
+    function startSession(words, sourceKey){
+      session = { words: words, idx: 0, score: 0, wrongs: [], sourceKey: sourceKey };
+      show("quiz");
+      loadQuestion();
+    }
+    $("btn-start").addEventListener("click", function(){
+      var all = BANKS[selBank].words.map(wordObj);
+      var words = (selOrder === "rand") ? shuffle(all) : all.slice();
+      if (selCount !== "all") words = words.slice(0, selCount);
+      startSession(words, selBank);
+    });
+
+    function current(){ return session.words[session.idx]; }
+
+    function loadQuestion(){
+      judged = false;
+      writtenChars = [];
+      kanaPos = 0;
+      kanjiPos = 0;
+      kanaAlive = true;
+      kanjiAlive = true;
+      charMistakes = 0;
+      recognizing = false;
+      pendingFail = false;
+      if (recogTimer) { clearTimeout(recogTimer); recogTimer = null; }
+      clearPad();
+      $("feedback").innerHTML = "";
+      $("judging").classList.add("hidden");
+      $("write-area").classList.remove("hidden");
+      renderWritten();
+      setCharStatus("在下面大格子里写字，假名或汉字都行", "");
+      var w = current();
+      $("prompt-cn").textContent = w.cn;
+      $("prog-text").textContent = "第 " + (session.idx + 1) + " / " + session.words.length + " 题";
+      $("score-num").textContent = session.score;
+      $("prog-fill").style.width = (session.words.length ? (session.idx / session.words.length) * 100 : 0) + "%";
+      sizeCanvas();
+    }
+
+    function nextQuestion(){
+      session.idx++;
+      if (session.idx >= session.words.length) finishSession();
+      else loadQuestion();
+    }
+
+    /* ================= 画布 ================= */
+    var pad = $("pad");
+    var ctx = pad.getContext("2d");
+    var strokes = [];      // [{xs:[], ys:[], ts:[]}]
+    var curStroke = null;
+    var drawing = false;
+    var lastMid = null;
+    var t0 = 0;
+
+    function sizeCanvas(){
+      var r = pad.getBoundingClientRect();
+      var dpr = window.devicePixelRatio || 1;
+      var old = strokes;
+      pad.width = Math.round(r.width * dpr);
+      pad.height = Math.round(r.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      strokes = old;
+      redraw();
+    }
+    function redraw(){
+      var r = pad.getBoundingClientRect();
+      ctx.clearRect(0, 0, r.width, r.height);
+      ctx.strokeStyle = "#23262b";
+      ctx.lineWidth = 5;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      strokes.forEach(drawStroke);
+      $("canvas-hint").style.display = strokes.length ? "none" : "flex";
+    }
+    function drawStroke(s){
+      if (!s.xs.length) return;
+      ctx.beginPath();
+      if (s.xs.length === 1){
+        ctx.moveTo(s.xs[0], s.ys[0]);
+        ctx.lineTo(s.xs[0] + 0.1, s.ys[0] + 0.1);
+      } else {
+        ctx.moveTo(s.xs[0], s.ys[0]);
+        for (var i = 1; i < s.xs.length - 1; i++){
+          var mx = (s.xs[i] + s.xs[i + 1]) / 2;
+          var my = (s.ys[i] + s.ys[i + 1]) / 2;
+          ctx.quadraticCurveTo(s.xs[i], s.ys[i], mx, my);
+        }
+        ctx.lineTo(s.xs[s.xs.length - 1], s.ys[s.ys.length - 1]);
+      }
+      ctx.stroke();
+    }
+    function padPos(e){
+      var r = pad.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    }
+    pad.addEventListener("pointerdown", function(e){
+      if (judged || recognizing) return;
+      if (recogTimer) { clearTimeout(recogTimer); recogTimer = null; }
+      e.preventDefault();
+      pad.setPointerCapture(e.pointerId);
+      drawing = true;
+      if (!strokes.length) t0 = performance.now();
+      var p = padPos(e);
+      curStroke = { xs: [p.x], ys: [p.y], ts: [Math.max(0, Math.round(performance.now() - t0))] };
+      strokes.push(curStroke);
+      lastMid = p;
+      $("canvas-hint").style.display = "none";
+      redraw();
+    });
+    pad.addEventListener("pointermove", function(e){
+      if (!drawing || !curStroke) return;
+      e.preventDefault();
+      var p = padPos(e);
+      var lastX = curStroke.xs[curStroke.xs.length - 1];
+      var lastY = curStroke.ys[curStroke.ys.length - 1];
+      if (Math.hypot(p.x - lastX, p.y - lastY) < 1.5) return;
+      curStroke.xs.push(p.x);
+      curStroke.ys.push(p.y);
+      curStroke.ts.push(Math.max(0, Math.round(performance.now() - t0)));
+      // 增量平滑绘制（整笔重绘开销小，直接重绘保证平滑）
+      redraw();
+    });
+    function endStroke(){
+      var wasDrawing = drawing;
+      drawing = false;
+      curStroke = null;
+      // 停笔约 0.3 秒后，自动识别刚写的这个字
+      if (wasDrawing && !judged && !recognizing && strokes.length){
+        if (recogTimer) clearTimeout(recogTimer);
+        recogTimer = setTimeout(recognizeCurrentChar, 300);
+      }
+    }
+    pad.addEventListener("pointerup", endStroke);
+    pad.addEventListener("pointercancel", endStroke);
+
+    function clearPad(){
+      strokes = [];
+      curStroke = null;
+      drawing = false;
+      t0 = 0;
+      redraw();
+    }
+    $("btn-clear").addEventListener("click", function(){
+      if (judged || recognizing) return;
+      if (recogTimer) { clearTimeout(recogTimer); recogTimer = null; }
+      // 已经写了、识别也没对上、又主动清掉重写——这一次算这个字没写对
+      if (pendingFail && strokes.length) charMistakes++;
+      pendingFail = false;
+      clearPad();
+    });
+    $("btn-undo").addEventListener("click", function(){
+      if (judged || recognizing) return;
+      if (recogTimer) { clearTimeout(recogTimer); recogTimer = null; }
+      strokes.pop();
+      if (!strokes.length) { t0 = 0; pendingFail = false; }
+      redraw();
+    });
+    var resizeTimer = null;
+    window.addEventListener("resize", function(){
+      if ($("view-quiz").classList.contains("hidden")) return;
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(sizeCanvas, 150);
+    });
+
+    /* ================= 判题：Google 手写识别 ================= */
+    function kataToHira(s){
+      return s.replace(/[ァ-ヶ]/g, function(ch){
+        return String.fromCharCode(ch.charCodeAt(0) - 0x60);
+      });
+    }
+    function normalize(s){
+      return (s || "").toLowerCase().replace(/[\s　]+/g, "").replace(/[。、．,.・「」『』（）()]/g, "");
+    }
+    function firstCharOf(candidate){
+      var c = normalize(candidate);
+      if (!c) return "";
+      return Array.from(c)[0] || "";
+    }
+    // 片假名/平假名互通地比单个字
+    function charMatch(candidateChar, expectedChar){
+      if (!candidateChar || !expectedChar) return false;
+      return kataToHira(candidateChar) === kataToHira(expectedChar);
+    }
+    function recognize(){
+      var r = pad.getBoundingClientRect();
+      var ink = strokes.map(function(s){
+        return [s.xs.map(function(v){ return Math.round(v); }),
+                s.ys.map(function(v){ return Math.round(v); }),
+                s.ts.slice()];
+      });
+      var body = {
+        options: "enable_pre_space",
+        requests: [{
+          writing_guide: { writing_area_width: Math.round(r.width), writing_area_height: Math.round(r.height) },
+          ink: ink,
+          language: "ja"
+        }]
+      };
+      var ctrl = ("AbortController" in window) ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 8000) : null;
+      return fetch("https://inputtools.google.com/request?itc=ja-t-i0-handwrit&app=translate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: ctrl ? ctrl.signal : undefined
+      }).then(function(res){
+        if (timer) clearTimeout(timer);
+        if (!res.ok) throw new Error("http " + res.status);
+        return res.json();
+      }).then(function(data){
+        // 响应格式: ["SUCCESS", [[..., [候选1, 候选2, ...]], ...]]
+        try {
+          var cands = data[1][0][1];
+          if (Array.isArray(cands) && cands.length) return cands;
+        } catch (e) {}
+        return null;
+      });
+    }
+
+    /* ================= 逐字识别（假名 / 汉字双通道） ================= */
+    function kanaChars(){ return Array.from(current().kana); }
+    function kanjiChars(){ return Array.from(current().kanji); }
+    function setCharStatus(text, cls){
+      var el = $("char-status");
+      el.className = "char-status" + (cls ? " " + cls : "");
+      el.textContent = text;
+    }
+    // 只显示已经写对的字，不预告这个词一共有几个字
+    function renderWritten(){
+      var box = $("slots");
+      box.classList.remove("all-good");
+      box.innerHTML = "";
+      if (!writtenChars.length){
+        var ph = document.createElement("span");
+        ph.className = "slots-placeholder";
+        ph.textContent = "写对的字会出现在这里";
+        box.appendChild(ph);
+        return;
+      }
+      writtenChars.forEach(function(ch){
+        var s = document.createElement("span");
+        s.className = "slot";
+        s.textContent = ch;
+        box.appendChild(s);
+      });
+    }
+    function wordComplete(){
+      return (kanaAlive && kanaPos >= kanaChars().length) ||
+             (kanjiAlive && kanjiPos >= kanjiChars().length);
+    }
+    function recognizeCurrentChar(){
+      recogTimer = null;
+      if (judged || recognizing || !strokes.length || !session) return;
+      if (wordComplete()) return;
+      var w = current();
+      recognizing = true;
+      setCharStatus("正在识别这个字…", "");
+      recognize().then(function(cands){
+        recognizing = false;
+        if (!session || session.words[session.idx] !== w) return; // 已切题
+        if (judged) return; // 已打开看答案自评
+        if (!cands || !cands.length){
+          // 没返回候选多半是字还没写完或笔迹太乱：不清屏、不算错，留着笔迹等补笔后再识别
+          if (!pendingFail){
+            pendingFail = true;
+            setCharStatus("还没识别出来——没写完就接着写完这个字", "");
+          } else {
+            pendingFail = false;
+            clearPad();
+            setCharStatus("这个字识别不出来，清掉重写一次试试", "err");
+          }
+          return;
+        }
+        // 候选里只要有一个首字对上假名通道或汉字通道，就算识别成功
+        var hit = null;
+        for (var i = 0; i < cands.length; i++){
+          var c = firstCharOf(cands[i]);
+          if (!c) continue;
+          var kHit = kanaAlive && charMatch(c, kanaChars()[kanaPos]);
+          var jHit = kanjiAlive && (c === kanjiChars()[kanjiPos]);
+          if (kHit || jHit) { hit = { kHit: kHit, jHit: jHit }; break; }
+        }
+        if (hit) acceptChar(hit);
+        else if (!pendingFail){
+          // 第一次没对上：很可能只是笔画还没写完（多笔画的字中途停顿会被误判）。
+          // 不清屏、不算错，保留笔迹，等用户补完笔画后拿完整笔迹再识别一次。
+          pendingFail = true;
+          setCharStatus("识别到的是「" + (firstCharOf(cands[0]) || "？") + "」，还没对上——没写完就继续写完，写错了点「清除重写」", "");
+        }
+        else wrongCharAttempt(firstCharOf(cands[0]));
+      }).catch(function(){
+        recognizing = false;
+        if (!session || session.words[session.idx] !== w) return;
+        if (judged) return;
+        showSelfEval("识别服务连不上，看答案自己评一下");
+      });
+    }
+    function acceptChar(hit){
+      pendingFail = false;
+      var display;
+      if (hit.kHit && hit.jHit){
+        display = kanaChars()[kanaPos]; // 两通道同字（如送假名的「し」）
+        kanaPos++;
+        kanjiPos++;
+      } else if (hit.kHit){
+        display = kanaChars()[kanaPos];
+        kanaPos++;
+        kanjiAlive = false;
+      } else {
+        display = kanjiChars()[kanjiPos];
+        kanjiPos++;
+        kanaAlive = false;
+      }
+      writtenChars.push(display);
+      renderWritten();
+      clearPad();
+      if (wordComplete()){
+        finishWordChars();
+      } else {
+        setCharStatus("对了！接着写下一个字", "ok");
+      }
+    }
+    function wrongCharAttempt(recogChar){
+      pendingFail = false;
+      charMistakes++;
+      var wrap = $("canvas-wrap");
+      wrap.classList.remove("shake");
+      void wrap.offsetWidth; // 重启动画
+      wrap.classList.add("shake");
+      setTimeout(function(){ wrap.classList.remove("shake"); }, 350);
+      clearPad();
+      if (recogChar){
+        setCharStatus("识别到的是「" + recogChar + "」，不对——重写这一个字", "err");
+      } else {
+        setCharStatus("没识别出来——重写这一个字", "err");
+      }
+    }
+    function finishWordChars(){
+      judged = true;
+      var w = current();
+      if (charMistakes === 0){
+        session.score++;
+        $("score-num").textContent = session.score;
+        $("slots").classList.add("all-good");
+        setCharStatus("✓ 全对！", "ok");
+        setTimeout(function(){
+          if (session && session.words[session.idx] === w) nextQuestion();
+        }, 750);
+      } else {
+        session.wrongs.push(w);
+        var fb = $("feedback");
+        fb.innerHTML = '<div class="feedback bad"><div class="fb-mark">✗</div>' +
+          '<div class="fb-title">正确答案是</div>' + answerHTML(w) +
+          '<div class="fb-recog">有 ' + charMistakes + ' 个字没一次写对，这个词记进错词本了</div>' +
+          '<div class="fb-btns"><button class="btn-next" type="button" id="fb-next">下一题</button></div></div>';
+        fillAnswer(fb, w);
+        fb.querySelector("#fb-next").addEventListener("click", nextQuestion);
+        setCharStatus("", "");
+        fb.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    }
+
+    /* ================= 反馈 ================= */
+    function answerHTML(w){
+      var html = '<div class="fb-answer"><div class="a-kanji jp"></div>';
+      if (w.kanji !== w.kana) html += '<div class="a-kana jp"></div>';
+      html += '<div class="a-cn"></div></div>';
+      return html;
+    }
+    function fillAnswer(box, w){
+      box.querySelector(".a-kanji").textContent = w.kanji;
+      var k = box.querySelector(".a-kana");
+      if (k) k.textContent = w.kana;
+      box.querySelector(".a-cn").textContent = w.cn;
+    }
+    function recogHTML(text){
+      return '<div class="fb-recog">识别到的字：<span class="jp"></span></div>';
+    }
+
+    function markCorrect(recogText){
+      var w = current();
+      session.score++;
+      $("score-num").textContent = session.score;
+      var fb = $("feedback");
+      fb.innerHTML = '<div class="feedback good"><div class="fb-mark">✓</div>' +
+        '<div class="fb-title">写对了！</div>' + answerHTML(w) +
+        (recogText ? recogHTML(recogText) : "") + '</div>';
+      fillAnswer(fb, w);
+      if (recogText) fb.querySelector(".fb-recog .jp").textContent = recogText;
+      setTimeout(function(){
+        if (session && session.words[session.idx] === w) nextQuestion();
+      }, 850);
+    }
+
+    function showSelfEval(reason){
+      judged = true; // 锁定画布，等待自评
+      $("write-area").classList.add("hidden");
+      $("judging").classList.add("hidden");
+      var w = current();
+      var fb = $("feedback");
+      fb.innerHTML = '<div class="feedback neutral"><div class="fb-title" style="color:var(--indigo)">看答案，对照一下你写的</div>' +
+        '<div style="font-size:13px;color:var(--muted);margin-top:4px"></div>' +
+        answerHTML(w) +
+        '<div class="fb-btns"><button class="btn-yes" type="button" id="fb-yes">我写对了</button>' +
+        '<button class="btn-no" type="button" id="fb-no">我写错了</button></div></div>';
+      fb.querySelector("div[style]").textContent = reason;
+      fillAnswer(fb, w);
+      fb.querySelector("#fb-yes").addEventListener("click", function(){ markCorrect(null); });
+      fb.querySelector("#fb-no").addEventListener("click", function(){
+        session.wrongs.push(w);
+        nextQuestion();
+      });
+      fb.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    $("btn-look").addEventListener("click", function(){
+      if (judged) return;
+      showSelfEval("对照答案，自己评一下");
+    });
+
+    /* ================= 结束 ================= */
+    function finishSession(){
+      $("prog-fill").style.width = "100%";
+      var total = session.words.length;
+      var score = session.score;
+      $("done-score").textContent = score;
+      $("done-total").textContent = total;
+      var pct = total ? Math.round(score / total * 100) : 0;
+      $("done-pct").textContent = "正确率 " + pct + "%";
+      var msg;
+      if (pct === 100) msg = "全对！这一轮稳稳的 🎉";
+      else if (pct >= 80) msg = "很棒，就差几个词，练一遍错词就满分了。";
+      else if (pct >= 50) msg = "过半了，错词再手写几遍会记得更牢。";
+      else msg = "没关系，默写就是用来暴露生词的，盯着错词练。";
+      $("done-msg").textContent = msg;
+
+      var wrap = $("done-wrong-wrap");
+      if (session.wrongs.length){
+        var html = '<p class="wrong-title">错词本（' + session.wrongs.length + ' 个）</p><div class="wrong-list">';
+        session.wrongs.forEach(function(w){
+          html += '<div class="row"><span class="w-jp jp"></span>' +
+            (w.kanji !== w.kana ? '<span class="w-kana jp"></span>' : '') +
+            '<span class="w-cn"></span></div>';
+        });
+        html += "</div>";
+        wrap.innerHTML = html;
+        var rows = wrap.querySelectorAll(".row");
+        session.wrongs.forEach(function(w, i){
+          rows[i].querySelector(".w-jp").textContent = w.kanji;
+          var k = rows[i].querySelector(".w-kana");
+          if (k) k.textContent = w.kana;
+          rows[i].querySelector(".w-cn").textContent = w.cn;
+        });
+        $("btn-wrong-practice").classList.remove("hidden");
+      } else {
+        wrap.innerHTML = '<div class="all-right">这一轮没有错词 ✓</div>';
+        $("btn-wrong-practice").classList.add("hidden");
+      }
+      show("done");
+    }
+    $("btn-wrong-practice").addEventListener("click", function(){
+      if (!session || !session.wrongs.length) return;
+      startSession(session.wrongs.slice(), session.sourceKey);
+    });
+    $("btn-again").addEventListener("click", function(){
+      if (!session) return;
+      var all = BANKS[session.sourceKey].words.map(wordObj);
+      var words = (selOrder === "rand") ? shuffle(all) : all.slice();
+      if (selCount !== "all") words = words.slice(0, selCount);
+      startSession(words, session.sourceKey);
+    });
+    $("btn-home").addEventListener("click", function(){ show("home"); });
+    $("btn-quit").addEventListener("click", function(){
+      session = null;
+      show("home");
+    });
+
+    /* ================= 初始化 ================= */
+    renderBanks();
+    renderWordlist();
+    </script>
+  </body>
+</html>
