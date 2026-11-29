@@ -128,7 +128,13 @@
         font-size:20px; font-weight:700; border-radius:999px; min-height:58px;
       }
       .btn-start:active{ background:#000; }
-      .home-note{ margin-top:14px; font-size:13px; color:var(--muted); text-align:center; line-height:1.7; }
+      .tips-card{
+        margin-top:16px; background:var(--sheet); border:1px solid var(--line);
+        border-radius:var(--radius); padding:14px 16px 12px; text-align:left;
+      }
+      .tips-title{ margin:0 0 6px; font-size:14px; font-weight:700; color:var(--ink-soft); }
+      .tips-list{ margin:0; padding-left:18px; font-size:13.5px; color:var(--muted); line-height:1.65; }
+      .tips-list li{ margin:3px 0; }
 
       /* ---------- 答题页：清单式（照视频里的样子） ---------- */
       .quiz-head{
@@ -539,7 +545,14 @@
         </div>
 
         <button class="btn-start" id="btn-start-2" type="button">开始默写</button>
-        <p class="home-note">每轮个数自己挑（10／20／30／40／50／60／100）；顺序练习按顺序顺延、不重复：比如词库 100 个、每轮选 10 个，第一组第 1–10 个，写完在结束页点「继续下一组」就是第 11–20 个，一直往后；首页词本卡会显示已默进度（如 30/100），整本全部默完后才从头开始新一轮；想重头来点进度条旁的「从头开始」。<br />用 Apple Pencil 在框里写，假名、汉字都可以，拗音（きゃ・しゅ）也连着写；<br />写对了会自动跳到下一行，也可以点「✓ 写好了」马上对答案；<br />写错了直接在框里改，或用「删一字」「清除」重写；<br />点眼睛看答案、点喇叭听读音都算用了提示：这个词不算一次对，会进错题，全部写完后自动重练一遍；<br />觉得太简单不用写的词，点中文右边的「跳过」；想重点记的词，点中文左边的 ☆ 收进错题本；<br />喇叭是日本母语者真人发音，少数没录音的词（そろそろ・おしまい・だるい・にこにこ）暂时用设备语音。<br />如果笔写不出字（还没开日语手写）：打开 iPad「设置 → 通用 → 键盘 → 键盘 → 添加新键盘 → 日语」，勾选「手写」；<br />再确认「设置 → Apple Pencil」里的「随手写」是打开的，之后拿笔点进框里就能直接写。</p>
+        <div class="tips-card">
+          <p class="tips-title">注意事项</p>
+          <ul class="tips-list">
+            <li>笔写不出字（还没开日语手写）：打开 iPad「设置 → 通用 → 键盘 → 键盘 → 添加新键盘 → 日语」，勾选「手写」；再确认「设置 → Apple Pencil」里的「随手写」是打开的，之后拿笔点进框里就能直接写。</li>
+            <li>点眼睛看答案、点喇叭听读音都算用了提示：这个词不算一次对，会进错题本，写完后自动重练一遍。</li>
+            <li>喇叭是日本母语者真人发音，少数没录音的词（そろそろ・おしまい・だるい・にこにこ）暂时用设备语音。</li>
+          </ul>
+        </div>
       </section>
 
       <!-- ============ 答题页：清单式 ============ -->
