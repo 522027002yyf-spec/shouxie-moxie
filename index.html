@@ -601,7 +601,9 @@
     var recogTimer = null;   // 停笔后自动识别的计时器
     var pendingFail = false; // 当前字的笔迹已识别过一次但没对上（可能只是还没写完，不清屏、不算错，等补完笔画再识别）
     var inkVersion = 0;      // 笔迹版本号：识别在途时只要又写了/改了笔迹就自增，返回的旧结果一律作废重识（否则识别期间落的笔会被吞掉）
-    var lastFailChar = "";   // 上一次没对上时识别出的字：下一次猜的字和它不一样，说明这个字还没写完，不算错
+    var lastFailChar = "";   // 上一次没对上时识别出的字
+    var failStrokes = -1;    // 没对上时那份笔迹的笔画数：笔迹只要变了（多一笔/少一笔），之前的没对上全部作废重新确认
+    var failPasses = 0;      // 同一份没变的笔迹被识别没对上的次数：满 2 次且猜的字稳定，才判写错——一次识别说了不算
     var rewriteMode = false; // 看过整词答案后的重写模式：照着答案把整词写对才进下一题（不计分）
     var recogEpoch = 0;      // 识别代次：切题/进重写时自增，让在途的旧识别结果作废
     var charStrikes = 0;     // 当前这个字（或拗音组合）连续写错的次数：满 2 次就提示这个字的答案
@@ -709,8 +711,7 @@
       kanjiAlive = true;
       charMistakes = 0;
       recognizing = false;
-      pendingFail = false;
-      lastFailChar = "";
+      resetFail();
       rewriteMode = false;
       recogEpoch++;
       charStrikes = 0;
@@ -755,6 +756,7 @@
     var strokes = [];      // [{xs:[], ys:[], ts:[]}]
     var curStroke = null;
     var drawing = false;
+    var activePointer = null; // 正在落笔的 pointerId：写字时手掌或另一根手指碰到屏幕会产生第二个 pointer，它的按下/抬起绝不能打断正在写的那一笔（第一笔写一半就没第二笔的元凶之一）
     var t0 = 0;
     var cssW = 0, cssH = 0;   // 画布 CSS 尺寸（缓存，避免每帧量布局造成卡顿）
     var drawnPts = 0;         // 当前笔已经画到第几个点（增量绘制用）
@@ -830,6 +832,7 @@
       return { x: e.clientX - r.left, y: e.clientY - r.top };
     }
     pad.addEventListener("pointerdown", function(e){
+      if (activePointer !== null) return; // 已有一笔在写：手掌/第二根手指的触碰一律忽略，不许抢笔
       if (judged) return;
       // 识别在途时也绝不能吞掉这一笔：照常记笔迹，识别结果回来时发现笔迹变了会自动作废、按新笔迹重识
       if (recogTimer) { clearTimeout(recogTimer); recogTimer = null; }
@@ -837,8 +840,9 @@
       cancelPendingAccept();
       e.preventDefault();
       clearTextSelection();
-      pad.setPointerCapture(e.pointerId);
+      try { pad.setPointerCapture(e.pointerId); } catch (err) {}
       drawing = true;
+      activePointer = e.pointerId;
       if (!strokes.length) t0 = performance.now();
       var p = padPos(e);
       curStroke = { xs: [p.x], ys: [p.y], ts: [Math.max(0, Math.round(performance.now() - t0))] };
@@ -851,6 +855,7 @@
     });
     pad.addEventListener("pointermove", function(e){
       if (!drawing || !curStroke) return;
+      if (e.pointerId !== activePointer) return; // 不是正在写的那根手指/笔，不动墨
       e.preventDefault();
       // 一帧里笔尖经过的中间点浏览器会合并掉，只用最后一个点笔画就会发涩、拐角发尖；
       // 把合并的点全取出来，线条才跟得上笔尖
@@ -870,17 +875,19 @@
       }
       drawLive();
     });
-    function endStroke(){
+    function endStroke(e){
+      if (e && activePointer !== null && e.pointerId !== activePointer) return; // 手掌/第二根手指抬起，不算这一笔写完
       var wasDrawing = drawing;
       drawing = false;
+      activePointer = null;
       curStroke = null;
       drawnPts = 0;
       lastMidPt = null;
       if (wasDrawing) redraw(); // 抬笔时整笔定稿一次（补上增量绘制没画的收尾段）
-      // 停笔约 0.3 秒后，自动识别刚写的这个字
+      // 停笔约 0.45 秒后，自动识别刚写的这个字（太短会在两笔之间就抢跑，去判一个还没写完的字）
       if (wasDrawing && !judged && !recognizing && strokes.length){
         if (recogTimer) clearTimeout(recogTimer);
-        recogTimer = setTimeout(recognizeCurrentChar, 300);
+        recogTimer = setTimeout(recognizeCurrentChar, 450);
       }
     }
     pad.addEventListener("pointerup", endStroke);
@@ -890,6 +897,7 @@
       strokes = [];
       curStroke = null;
       drawing = false;
+      activePointer = null;
       drawnPts = 0;
       lastMidPt = null;
       t0 = 0;
@@ -910,12 +918,12 @@
       if (pendingFail && strokes.length && !teachUnit){
         if (!rewriteMode) charMistakes++;
         charStrikes++;
-        pendingFail = false;
+        resetFail();
         clearPad();
         if (charStrikes >= 2) enterCharTeach();
         return;
       }
-      pendingFail = false;
+      resetFail();
       clearPad();
     });
     $("btn-undo").addEventListener("click", function(){
@@ -924,7 +932,7 @@
       cancelPendingAccept();
       strokes.pop();
       inkVersion++;
-      if (!strokes.length) { t0 = 0; pendingFail = false; }
+      if (!strokes.length) { t0 = 0; resetFail(); }
       redraw();
     });
     // 删掉上一个已经写进格子的字，连同进度一起退回去重写（识别误收、或自己发现写错时用）
@@ -940,8 +948,7 @@
       teachUnit = null;
       $("char-teach").classList.add("hidden");
       charStrikes = 0;
-      pendingFail = false;
-      lastFailChar = "";
+      resetFail();
       clearPad();
       renderWritten();
       setCharStatus("删掉了上一个字「" + last.text + "」——重新写这个字", "");
@@ -1061,12 +1068,19 @@
       return (kanaAlive && kanaPos >= kanaChars().length) ||
              (kanjiAlive && kanjiPos >= kanjiChars().length);
     }
+    // 没对上的识别状态清零（写对、判错、删字、切题、进重写时都调）
+    function resetFail(){
+      pendingFail = false;
+      lastFailChar = "";
+      failStrokes = -1;
+      failPasses = 0;
+    }
     // 识别在途时笔迹又变了（用户没等结果就接着写）：旧结果作废，等停笔后按当前完整笔迹重新识别
     function scheduleRecheck(){
       if (drawing) return; // 还在写：抬笔时 endStroke 会安排识别
       if (judged || !session || !strokes.length) return;
       if (recogTimer) clearTimeout(recogTimer);
-      recogTimer = setTimeout(recognizeCurrentChar, 250);
+      recogTimer = setTimeout(recognizeCurrentChar, 400);
     }
     function recognizeCurrentChar(){
       recogTimer = null;
@@ -1085,18 +1099,9 @@
         if (!session || session.words[session.idx] !== w) return; // 已切题
         if (judged) return; // 已打开看答案自评
         if (!cands || !cands.length){
-          // 没返回候选多半是字还没写完或笔迹太乱：不清屏、不算错，留着笔迹等补笔后再识别
-          if (teachUnit){
-            clearPad();
-            setCharStatus("没识别出来——照着上面提示的「" + teachUnit.text + "」再写一遍", "err");
-          } else if (!pendingFail){
-            pendingFail = true;
-            setCharStatus("还没识别出来——没写完就接着写完这个字", "");
-          } else {
-            pendingFail = false;
-            clearPad();
-            setCharStatus("这个字识别不出来，清掉重写一次试试", "err");
-          }
+          // 没返回候选：可能只是还没写完，也可能笔迹太乱——走和没对上一样的确认流程：
+          // 笔迹一笔不变地确认两次才清屏，绝不凭一次识别就擦掉她正在写的字
+          handleMismatch("");
           return;
         }
         // 候选与「还没写的部分」做前缀匹配：单字对上即可；拗音连着写时返回的两字候选
@@ -1115,7 +1120,7 @@
         if (!hit) hit = singleHit;
         if (hit && teachUnit && !hitCoversTeach(hit)){
           // 单字提示中：写的不是提示的那个字（或拗音组合），不算对、也不算错，提示照着写
-          pendingFail = false;
+          resetFail();
           clearPad();
           setCharStatus("照着上面提示的「" + teachUnit.text + "」写一遍", "err");
           return;
@@ -1125,33 +1130,22 @@
           // 等一小会儿，她要是接着在这个格子里写小假名，落笔时压住的结果作废，
           // 写完把「しゅ」整个组合一起认；她要是没再写，时间到自动落格。
           var holdHit = hit, holdEpoch = recogEpoch;
-          pendingAccept = { hit: holdHit, epoch: holdEpoch, timer: setTimeout(function(){
+          var fireHold = function(){
             pendingAccept = null;
             if (judged || !session || holdEpoch !== recogEpoch) return;
+            if (drawing){
+              // 她正写到一半（多半在补拗音的小假名）：这时落格会 clearPad 把正写的那一笔吃掉，推迟一会儿再落
+              pendingAccept = { hit: holdHit, epoch: holdEpoch, timer: setTimeout(fireHold, 300) };
+              return;
+            }
             acceptChar(holdHit);
-          }, 700) };
+          };
+          pendingAccept = { hit: holdHit, epoch: holdEpoch, timer: setTimeout(fireHold, 700) };
           setCharStatus("这个字对了——拗音的小假名（ゃゅょ）也连着写进这个格子，写完一起认", "ok");
           return;
         }
         if (hit) acceptChar(hit);
-        else if (!pendingFail){
-          // 第一次没对上：很可能只是笔画还没写完（多笔画的字中途停顿会被误判）。
-          // 不清屏、不算错，保留笔迹，等用户补完笔画后拿完整笔迹再识别一次。
-          pendingFail = true;
-          lastFailChar = firstCharOf(cands[0]);
-          setCharStatus("识别到的是「" + (lastFailChar || "？") + "」，还没对上——没写完就继续写完，写错了点「清除重写」", "");
-        }
-        else {
-          var fc = firstCharOf(cands[0]);
-          if (!teachUnit && fc && lastFailChar && fc !== lastFailChar){
-            // 两次识别猜出来的字都不一样，说明这个字还没写完、笔画还在变（写完的字读数是稳定的）：
-            // 不清屏、不算错，留着笔迹等她写完再识别——视频里「終」写一半被清屏就是这里误判
-            lastFailChar = fc;
-            setCharStatus("识别到的是「" + fc + "」，还没对上——没写完就继续写完，写错了点「清除重写」", "");
-          } else {
-            wrongCharAttempt(fc);
-          }
-        }
+        else handleMismatch(firstCharOf(cands[0]));
       }).catch(function(){
         recognizing = false;
         if (epoch !== recogEpoch) return;
@@ -1166,6 +1160,54 @@
         showSelfEval("识别服务连不上，看答案自己评一下");
       });
     }
+    // 没对上（或压根没识别出候选）时的处理。核心原则：一次识别说了不算——
+    // 她很可能只是笔画还没写完，写到一半停顿一下就被拿去识别了。所以第一次没对上
+    // 只记下这份笔迹（几笔、猜的是什么字），不清屏、不算错；等她停笔、笔迹一笔不变后
+    // 再确认一次：两次都对不上、且猜的字稳定不变，才判这个字写错。
+    // 期间她只要再落一笔，笔迹变了，之前的没对上全部作废重新确认——
+    // 绝不在她写到一半时擦掉笔迹、打断她写下一笔。
+    function handleMismatch(fc){
+      if (!pendingFail || strokes.length !== failStrokes){
+        // 新的笔迹基线：第一次对这份笔迹说不对，先等等，别急着判
+        pendingFail = true;
+        failStrokes = strokes.length;
+        failPasses = 1;
+        lastFailChar = fc;
+        if (fc) setCharStatus("识别到的是「" + fc + "」，还没对上——没写完就继续写完，写错了点「清除重写」", "");
+        else setCharStatus("还没识别出来——没写完就接着写完这个字", "");
+        scheduleVerify();
+        return;
+      }
+      // 笔迹和上次一模一样（这期间她一笔都没再写），这是对同一份笔迹的第 N 次确认
+      failPasses++;
+      if (fc && fc === lastFailChar){
+        // 笔迹不变 + 猜的字稳定不变：这个字是真写错了（或写成了别的字）
+        wrongCharAttempt(fc);
+        return;
+      }
+      if (!fc && failPasses >= 2){
+        // 两次都识别不出任何候选：笔迹确实认不出来，清掉重写（不算写错、不计连错）
+        resetFail();
+        clearPad();
+        if (teachUnit) setCharStatus("没识别出来——照着上面提示的「" + teachUnit.text + "」再写一遍", "err");
+        else setCharStatus("这个字识别不出来，清掉重写一次试试", "err");
+        return;
+      }
+      if (failPasses >= 3){
+        // 笔迹一直没变、猜的字却换了三次：她早就停笔了，按最后一次的猜测判错
+        wrongCharAttempt(fc);
+        return;
+      }
+      // 猜的字还在变：再等一轮确认
+      lastFailChar = fc;
+      if (fc) setCharStatus("识别到的是「" + fc + "」，还没对上——没写完就继续写完，写错了点「清除重写」", "");
+      scheduleVerify();
+    }
+    // 笔迹不变时，隔一小会儿再识别一次做确认；期间她一落笔，pointerdown 会把这个计时器清掉，确认自动作废
+    function scheduleVerify(){
+      if (recogTimer) clearTimeout(recogTimer);
+      recogTimer = setTimeout(recognizeCurrentChar, 650);
+    }
     // 下一个要写的假名是小假名（拗音的后半）时，刚识别对的字先压住不落格
     function shouldHoldForYoon(hit){
       if (teachUnit) return false;
@@ -1176,8 +1218,7 @@
     }
     function acceptChar(hit){
       cancelPendingAccept();
-      pendingFail = false;
-      lastFailChar = "";
+      resetFail();
       charStrikes = 0; // 写对了，连错计数清零
       if (teachUnit){
         teachUnit = null;
@@ -1211,8 +1252,7 @@
       }
     }
     function wrongCharAttempt(recogChar){
-      pendingFail = false;
-      lastFailChar = "";
+      resetFail();
       if (teachUnit){
         // 单字提示中写错：不计数、不给新提示，照着提示再写
         clearPad();
@@ -1270,7 +1310,7 @@
       if (!unit) return;
       teachUnit = unit;
       charStrikes = 0;
-      pendingFail = false;
+      resetFail();
       clearPad();
       $("ct-char").textContent = unit.text;
       $("char-teach").classList.remove("hidden");
@@ -1308,7 +1348,7 @@
       charMistakes = 0;
       charStrikes = 0;
       teachUnit = null;
-      pendingFail = false;
+      resetFail();
       if (recogTimer) { clearTimeout(recogTimer); recogTimer = null; }
       cancelPendingAccept();
       clearPad();
