@@ -238,6 +238,110 @@
       .btn-home{
         background:none; color:var(--ink-soft); font-size:16px; font-weight:500; min-height:48px;
       }
+
+      /* ---------- 首页美化 ---------- */
+      .home-hero{
+        background:var(--sheet); border:1px solid var(--line); border-radius:18px;
+        padding:22px 18px 18px; position:relative; overflow:hidden;
+        box-shadow:0 2px 10px rgba(20,30,25,.06);
+      }
+      .home-hero::after{
+        content:"書"; position:absolute; right:2px; top:-30px; font-size:128px; font-weight:900;
+        color:#edf4f0; font-family:"Noto Sans JP",sans-serif; line-height:1; pointer-events:none;
+      }
+      .home-hero > *{ position:relative; z-index:1; }
+      .hero-title{ font-size:25px; font-weight:900; line-height:1.3; letter-spacing:.01em; }
+      .home-hero .lead{ margin:10px 0 16px; }
+      .hero-stats{ display:flex; gap:8px; }
+      .hstat{
+        flex:1; background:#f4f7f5; border:1px solid var(--line); border-radius:12px;
+        padding:9px 6px; text-align:center;
+      }
+      .hs-num{ display:block; font-size:21px; font-weight:900; color:var(--good-dark); line-height:1.2; }
+      .hs-label{ display:block; font-size:12.5px; color:var(--muted); margin-top:1px; }
+      .sec-label{ display:flex; align-items:center; gap:8px; }
+      .sec-label::before{
+        content:""; flex:0 0 auto; width:4px; height:15px; border-radius:2px; background:var(--good);
+      }
+      .bank-card{ box-shadow:0 1px 4px rgba(20,20,20,.05); }
+      .btn-start{ background:var(--good-dark); }
+      .btn-start:active{ background:#095a3e; }
+
+      /* ---------- 词库搜索 / 折叠 ---------- */
+      .bank-search{ position:relative; margin-bottom:10px; }
+      .bank-search svg{
+        position:absolute; left:15px; top:50%; transform:translateY(-50%);
+        width:20px; height:20px; color:var(--muted); pointer-events:none;
+      }
+      .bank-search input{
+        width:100%; min-height:50px; border:1.5px solid var(--line-strong); border-radius:999px;
+        background:var(--sheet); padding:0 16px 0 44px; font-size:16px; font-family:inherit;
+        color:var(--ink); outline:none;
+        -webkit-user-select:text; user-select:text; -webkit-touch-callout:default;
+      }
+      .bank-search input:focus{ border-color:var(--good); }
+      .bank-search input::placeholder{ color:var(--muted); }
+      .bank-none{
+        background:var(--sheet); border:1.5px dashed var(--line-strong); border-radius:var(--radius);
+        padding:18px 16px; text-align:center; color:var(--ink-soft); font-size:15px;
+      }
+      .bank-more{
+        width:100%; margin-top:10px; background:var(--sheet); border:1.5px dashed var(--line-strong);
+        border-radius:var(--radius); font-size:15px; font-weight:500; color:var(--ink-soft);
+        display:flex; align-items:center; justify-content:center; gap:6px;
+      }
+
+      /* ---------- 错题本（首页入口） ---------- */
+      .eb-card{
+        background:#fffaf0; border:1.5px solid #eedcae; border-radius:var(--radius);
+        padding:16px; box-shadow:0 1px 4px rgba(20,20,20,.04);
+      }
+      .eb-head{ display:flex; align-items:center; gap:11px; }
+      .eb-star{ font-size:27px; color:#eda417; line-height:1; }
+      .eb-name{ font-size:19px; font-weight:700; }
+      .eb-sub{ display:block; font-size:13px; color:var(--muted); margin-top:2px; }
+      .eb-count{
+        margin-left:auto; flex:0 0 auto; font-size:13px; font-weight:700; color:#8a5f04;
+        background:#f7e3b2; border-radius:999px; padding:4px 10px;
+      }
+      .eb-btns{ display:flex; gap:8px; margin-top:13px; }
+      .eb-view{
+        flex:0 0 auto; min-height:46px; padding:0 16px; border-radius:999px; font-size:15px; font-weight:600;
+        border:1.5px solid #d9be7a; background:#fff; color:#8a5f04;
+      }
+      .eb-start{
+        flex:1; min-height:46px; border-radius:999px; font-size:16px; font-weight:700;
+        background:#8a5f04; color:#fff;
+      }
+      .eb-start:disabled{ opacity:.4; }
+      .eb-del{
+        margin-left:2px; min-height:34px; padding:0 8px; font-size:13.5px; font-weight:600; color:var(--bad);
+        white-space:nowrap;
+      }
+
+      /* ---------- 每行：星标 / 跳过 ---------- */
+      .btn-star{
+        flex:0 0 auto; width:40px; min-height:40px; border-radius:50%; margin-left:-8px;
+        font-size:24px; line-height:1; color:#cfcfc8;
+        display:flex; align-items:center; justify-content:center;
+      }
+      .btn-star.on{ color:#eda417; }
+      .btn-star:active{ background:#fdf3e0; }
+      .btn-skip{
+        flex:0 0 auto; min-height:34px; padding:0 13px; border-radius:999px;
+        border:1.5px solid var(--line-strong); background:#fff; color:var(--ink-soft);
+        font-size:13.5px; font-weight:600; white-space:nowrap;
+      }
+      .btn-skip:active{ background:#f0f0ec; }
+      .row.skipped .row-cn{ color:var(--muted); }
+      .row.skipped .write-input{ color:var(--muted); }
+
+      /* ---------- 结束页：自动重练提示 ---------- */
+      .redo-note{
+        margin-top:16px; background:#fdf3e0; border:1.5px solid #eedcae; color:#7a5205;
+        border-radius:var(--radius); padding:14px 16px; font-size:15.5px; font-weight:600;
+        text-align:center; line-height:1.55;
+      }
       @media (max-width:380px){
         .row-cn{ font-size:17px; }
         .write-input{ height:60px; font-size:26px; }
@@ -249,12 +353,39 @@
     <main>
       <!-- ============ 首页 ============ -->
       <section id="view-home">
-        <p class="lead">一页就是一张单词清单：一行一个词，看中文，拿 Apple Pencil 直接在行下面的输入框里把整个词写出来——iPad 系统会把手写当场变成印刷字，写对了这一行就完成，接着写下一行。每个词都标了词性（名词／动词／形容词／副词），可以只练某一类；点行尾的喇叭，听的是日本母语者的真人发音。</p>
+        <div class="home-hero">
+          <div class="hero-title">拿起笔，一词一词写下来</div>
+          <p class="lead">一行一个词：看中文，拿 Apple Pencil 直接在行下面的框里把整个词写出来，iPad 会把手写当场变成印刷字。点喇叭听日本母语者真人发音——注意，眼睛和喇叭都算用了提示，这个词会算错题，全部写完后自动再练一遍。太简单的词点「跳过」，想重点记的词点行首的星星收进错题本。</p>
+          <div class="hero-stats">
+            <div class="hstat"><span class="hs-num" id="hs-banks">2</span><span class="hs-label">个词库</span></div>
+            <div class="hstat"><span class="hs-num" id="hs-words">200</span><span class="hs-label">个单词</span></div>
+            <div class="hstat"><span class="hs-num" id="hs-eb">0</span><span class="hs-label">错题本（词）</span></div>
+          </div>
+        </div>
 
         <p class="sec-label">选词库</p>
+        <div class="bank-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20.5 20.5 16.6 16.6"/></svg>
+          <input id="bank-search" type="search" placeholder="搜索词库主题，如 Day 23、真题" autocomplete="off" aria-label="搜索词库" />
+        </div>
         <div class="bank-list" id="bank-list"></div>
+        <button class="bank-more hidden" id="bank-more" type="button">▾ 展开更多词库</button>
         <button class="wordlist-toggle" id="wordlist-toggle" type="button">▾ 查看完整词表</button>
         <div class="wordlist hidden" id="wordlist"></div>
+
+        <p class="sec-label">错题本</p>
+        <div class="eb-card">
+          <div class="eb-head">
+            <span class="eb-star">★</span>
+            <span><span class="eb-name">我的错题本</span><span class="eb-sub">星标的词、用了提示或没一次写对的词都在这里</span></span>
+            <span class="eb-count" id="eb-count">0 词</span>
+          </div>
+          <div class="eb-btns">
+            <button class="eb-view" id="eb-toggle" type="button">查看错题</button>
+            <button class="eb-start" id="eb-start" type="button" disabled>开始练错题本</button>
+          </div>
+        </div>
+        <div class="wordlist hidden" id="eb-list"></div>
 
         <p class="sec-label">词性（只练这一类）</p>
         <div class="seg" id="seg-pos">
@@ -280,7 +411,7 @@
         </div>
 
         <button class="btn-start" id="btn-start" type="button">开始默写</button>
-        <p class="home-note">用 Apple Pencil 在框里写，假名、汉字都可以，拗音（きゃ・しゅ）也连着写；<br />写对了会自动跳到下一行，也可以点「✓ 写好了」马上对答案；<br />写错了直接在框里改，或用「删一字」「清除」重写；<br />不会写点行尾的眼睛看答案——看过的词要照着写对，但不算一次对；喇叭是日本母语者真人发音，少数没录音的词（そろそろ・おしまい・だるい・にこにこ）暂时用设备语音。<br />如果笔写不出字（还没开日语手写）：打开 iPad「设置 → 通用 → 键盘 → 键盘 → 添加新键盘 → 日语」，勾选「手写」；<br />再确认「设置 → Apple Pencil」里的「随手写」是打开的，之后拿笔点进框里就能直接写。</p>
+        <p class="home-note">用 Apple Pencil 在框里写，假名、汉字都可以，拗音（きゃ・しゅ）也连着写；<br />写对了会自动跳到下一行，也可以点「✓ 写好了」马上对答案；<br />写错了直接在框里改，或用「删一字」「清除」重写；<br />点眼睛看答案、点喇叭听读音都算用了提示：这个词不算一次对，会进错题，全部写完后自动重练一遍；<br />觉得太简单不用写的词，点中文右边的「跳过」；想重点记的词，点中文左边的 ☆ 收进错题本；<br />喇叭是日本母语者真人发音，少数没录音的词（そろそろ・おしまい・だるい・にこにこ）暂时用设备语音。<br />如果笔写不出字（还没开日语手写）：打开 iPad「设置 → 通用 → 键盘 → 键盘 → 添加新键盘 → 日语」，勾选「手写」；<br />再确认「设置 → Apple Pencil」里的「随手写」是打开的，之后拿笔点进框里就能直接写。</p>
       </section>
 
       <!-- ============ 答题页：清单式 ============ -->
@@ -289,6 +420,7 @@
           <button class="btn-back" id="btn-quit" type="button" aria-label="退出">‹</button>
           <span class="pill" id="pill-done">已输入 0/0</span>
           <span class="pill good" id="pill-good">正确 0/0</span>
+          <span class="pill hidden" id="pill-mode"></span>
         </div>
         <div class="sheet" id="sheet"></div>
       </section>
@@ -301,6 +433,7 @@
           <div class="done-msg" id="done-msg"></div>
         </div>
         <div id="done-wrong-wrap"></div>
+        <div class="redo-note hidden" id="redo-note"></div>
         <div class="done-btns">
           <button class="btn-wrong-practice hidden" id="btn-wrong-practice" type="button">只练错词</button>
           <button class="btn-again" id="btn-again" type="button">再练一轮（同样的词）</button>
@@ -580,23 +713,112 @@ var BANKS = {
       return false;
     }
 
+    /* ================= 错题本（本次打开页面期间累积） ================= */
+    var errorBook = {};   // key -> wordObj
+    var ebOrder = [];     // key 的加入顺序
+    function ebKey(w){ return w.kanji + "|" + w.kana; }
+    function ebHas(w){ return Object.prototype.hasOwnProperty.call(errorBook, ebKey(w)); }
+    function ebAdd(w){
+      var k = ebKey(w);
+      if (!errorBook[k]){ errorBook[k] = w; ebOrder.push(k); }
+    }
+    function ebRemove(w){
+      var k = ebKey(w);
+      if (errorBook[k]){
+        delete errorBook[k];
+        ebOrder = ebOrder.filter(function(x){ return x !== k; });
+      }
+    }
+    function ebWords(){ return ebOrder.map(function(k){ return errorBook[k]; }); }
+
+    function renderErrorBook(){
+      var words = ebWords();
+      $("eb-count").textContent = words.length + " 词";
+      $("hs-eb").textContent = words.length;
+      $("eb-start").disabled = words.length === 0;
+      var box = $("eb-list");
+      if (!words.length){
+        box.innerHTML = '<ol><li><span class="w-cn" style="margin-left:0; text-align:left">还没有错题。在练习里点词左边的 ☆，或没一次写对的词会自动收进来。</span></li></ol>';
+        return;
+      }
+      var html = "<ol>";
+      words.forEach(function(w, i){
+        html += '<li><span class="no">' + (i + 1) + '</span>' +
+          '<span class="w-jp jp"></span>' +
+          (w.kanji !== w.kana ? '<span class="w-kana jp"></span>' : '') +
+          posTag(w.pos) +
+          '<span class="w-cn"></span>' +
+          '<button type="button" class="eb-del" data-eb-del="' + i + '">移除</button></li>';
+      });
+      html += "</ol>";
+      box.innerHTML = html;
+      var lis = box.querySelectorAll("li");
+      words.forEach(function(w, i){
+        lis[i].querySelector(".w-jp").textContent = w.kanji;
+        var k = lis[i].querySelector(".w-kana");
+        if (k) k.textContent = w.kana;
+        lis[i].querySelector(".w-cn").textContent = w.cn;
+      });
+      var dels = box.querySelectorAll("[data-eb-del]");
+      for (var d = 0; d < dels.length; d++){
+        dels[d].addEventListener("click", function(){
+          var w = ebWords()[parseInt(this.getAttribute("data-eb-del"), 10)];
+          if (w) ebRemove(w);
+          renderErrorBook();
+          if (session) session.rows.forEach(function(rs){ if (rs.syncStar) rs.syncStar(); });
+        });
+      }
+    }
+    $("eb-toggle").addEventListener("click", function(){
+      var box = $("eb-list");
+      var open = box.classList.toggle("hidden") === false;
+      this.textContent = open ? "收起错题" : "查看错题";
+    });
+    $("eb-start").addEventListener("click", function(){
+      var words = ebWords();
+      if (!words.length) return;
+      var list = (selOrder === "rand") ? shuffle(words) : words.slice();
+      startSession(list, "errorbook", { isRedo: true, modeLabel: "错题本练习" });
+    });
+
     /* ================= 首页 ================= */
     var selBank = "day22";
     var selOrder = "seq";
     var selCount = 20;
     var selPos = "all";
     var wlFilter = "all";
+    var bankQuery = "";
+    var banksExpanded = false;
+    var BANK_SHOW = 3; // 词库超过 3 个时先折叠，只露出前 3 个，点「展开」看全部
 
+    function bankMatches(key){
+      if (!bankQuery) return true;
+      var b = BANKS[key];
+      return (b.name + " " + b.sub).toLowerCase().indexOf(bankQuery.toLowerCase()) >= 0;
+    }
     function renderBanks(){
       var wrap = $("bank-list");
       wrap.innerHTML = "";
-      Object.keys(BANKS).forEach(function(key){
+      var keys = Object.keys(BANKS).filter(bankMatches);
+      var moreBtn = $("bank-more");
+      if (!keys.length){
+        var none = document.createElement("div");
+        none.className = "bank-none";
+        none.textContent = "没有找到和「" + bankQuery + "」对应的词库，换个关键词试试";
+        wrap.appendChild(none);
+        moreBtn.classList.add("hidden");
+        return;
+      }
+      var collapsed = keys.length > BANK_SHOW && !banksExpanded;
+      var shownKeys = collapsed ? keys.slice(0, BANK_SHOW) : keys;
+      shownKeys.forEach(function(key){
         var b = BANKS[key];
         var btn = document.createElement("button");
         btn.type = "button";
         btn.className = "bank-card" + (key === selBank ? " sel" : "");
-        btn.innerHTML = '<span class="radio"></span><span><span class="b-name"></span><span class="b-sub" style="display:block"></span></span><span class="b-count">100 词</span>';
+        btn.innerHTML = '<span class="radio"></span><span><span class="b-name"></span><span class="b-sub" style="display:block"></span></span><span class="b-count"></span>';
         btn.querySelector(".b-name").textContent = b.name;
+        btn.querySelector(".b-count").textContent = b.words.length + " 词";
         var cnt = { noun: 0, verb: 0, adj: 0, adv: 0 };
         b.words.forEach(function(w){ var g = posGroupOf(w[3]); if (cnt[g] !== undefined) cnt[g]++; });
         var comp = "名词 " + cnt.noun + " · 动词 " + cnt.verb + " · 形容词 " + cnt.adj + (cnt.adv ? " · 副词 " + cnt.adv : "");
@@ -608,7 +830,28 @@ var BANKS = {
         });
         wrap.appendChild(btn);
       });
+      if (keys.length > BANK_SHOW){
+        moreBtn.classList.remove("hidden");
+        moreBtn.textContent = collapsed
+          ? "▾ 展开其余 " + (keys.length - BANK_SHOW) + " 个词库"
+          : "▴ 收起词库";
+      } else {
+        moreBtn.classList.add("hidden");
+      }
+      var totalWords = 0;
+      Object.keys(BANKS).forEach(function(k){ totalWords += BANKS[k].words.length; });
+      $("hs-banks").textContent = Object.keys(BANKS).length;
+      $("hs-words").textContent = totalWords;
     }
+    $("bank-more").addEventListener("click", function(){
+      banksExpanded = !banksExpanded;
+      renderBanks();
+    });
+    $("bank-search").addEventListener("input", function(){
+      bankQuery = this.value.trim();
+      banksExpanded = false;
+      renderBanks();
+    });
     function renderWordlist(){
       var box = $("wordlist");
       var b = BANKS[selBank];
@@ -677,10 +920,20 @@ var BANKS = {
     var EYE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
     var SPK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L13 19V5L7.5 9.5H4Z" fill="currentColor" stroke="none"/><path d="M16 9.2a4.2 4.2 0 0 1 0 5.6"/><path d="M18.4 6.8a7.6 7.6 0 0 1 0 10.4"/></svg>';
 
-    var session = null; // { words:[wordObj], rows:[rowState], doneCount, goodCount, sourceKey }
+    var session = null; // { words:[wordObj], rows:[rowState], doneCount, goodCount, sourceKey, isRedo, modeLabel }
+    var redoTimer = null; // 第一轮结束后的自动重练倒计时
 
-    function startSession(words, sourceKey){
-      session = { words: words, rows: [], doneCount: 0, goodCount: 0, sourceKey: sourceKey };
+    function startSession(words, sourceKey, opts){
+      opts = opts || {};
+      if (redoTimer) { clearTimeout(redoTimer); redoTimer = null; }
+      $("redo-note").classList.add("hidden");
+      session = {
+        words: words, rows: [], doneCount: 0, goodCount: 0, sourceKey: sourceKey,
+        isRedo: !!opts.isRedo, modeLabel: opts.modeLabel || ""
+      };
+      var pm = $("pill-mode");
+      if (session.modeLabel) { pm.textContent = session.modeLabel; pm.classList.remove("hidden"); }
+      else pm.classList.add("hidden");
       var sheet = $("sheet");
       sheet.innerHTML = "";
       words.forEach(function(w, i){
@@ -707,6 +960,7 @@ var BANKS = {
       startSession(words, selBank);
     });
     $("btn-quit").addEventListener("click", function(){
+      if (redoTimer) { clearTimeout(redoTimer); redoTimer = null; }
       if (pronAudio) { try { pronAudio.pause(); } catch (e) {} }
       if (session) session.rows.forEach(function(rs){ if (rs.timer) clearTimeout(rs.timer); });
       session = null;
@@ -728,9 +982,11 @@ var BANKS = {
       el.className = "row";
       el.innerHTML =
         '<div class="row-head">' +
+          '<button type="button" class="btn-star" aria-label="加入错题本">☆</button>' +
           '<span class="row-cn"></span>' +
           posTag(word.pos) +
           '<span class="row-check">✓</span>' +
+          '<button type="button" class="btn-skip">跳过</button>' +
           '<span class="row-icons">' +
             '<button type="button" class="icon-btn btn-eye" aria-label="看答案">' + EYE_SVG + '</button>' +
             '<button type="button" class="icon-btn btn-spk" aria-label="听读音">' + SPK_SVG + '</button>' +
@@ -748,8 +1004,8 @@ var BANKS = {
       var rs = {
         word: word, idx: idx, el: el,
         input: el.querySelector(".write-input"),
-        done: false, peeked: false, manualFails: 0,
-        timer: null, composing: false
+        done: false, peeked: false, manualFails: 0, skipped: false,
+        timer: null, composing: false, syncStar: null
       };
       wireRow(rs);
       return rs;
@@ -826,11 +1082,35 @@ var BANKS = {
           answerEl.classList.remove("hidden");
           answerEl.classList.add("peeked");
           this.classList.add("on");
-          rs.peeked = true; // 看过答案：这个词写对也不算一次对
+          if (!rs.peeked){
+            rs.peeked = true; // 用了提示：这个词写对也不算一次对，进错题、结束后重练
+            setStatus(rs, "看了答案，这个词算错题——照着写对它，全部写完后会再练一遍", "");
+          }
         }
       });
       rs.el.querySelector(".btn-spk").addEventListener("click", function(){
+        if (!rs.done && !rs.peeked){
+          rs.peeked = true; // 听读音也算用了提示：同样进错题、结束后重练
+          setStatus(rs, "听了读音，这个词算错题——全部写完后会再练一遍", "");
+        }
         playPronunciation(rs.word, this);
+      });
+      // 星标：手动把这个词收进 / 移出错题本
+      var starBtn = rs.el.querySelector(".btn-star");
+      rs.syncStar = function(){
+        var on = ebHas(rs.word);
+        starBtn.textContent = on ? "★" : "☆";
+        starBtn.classList.toggle("on", on);
+      };
+      rs.syncStar();
+      starBtn.addEventListener("click", function(){
+        if (ebHas(rs.word)) ebRemove(rs.word); else ebAdd(rs.word);
+        rs.syncStar();
+        renderErrorBook();
+      });
+      // 跳过：太简单的词不用写，不计对错、不进错题
+      rs.el.querySelector(".btn-skip").addEventListener("click", function(){
+        skipRow(rs);
       });
       rs.el.querySelector(".btn-undo").addEventListener("click", function(){
         if (rs.done) return;
@@ -916,8 +1196,31 @@ var BANKS = {
       rs.input.disabled = true;
       rs.el.querySelector(".input-zone").classList.add("hidden");
       rs.el.querySelector(".row-tools").classList.add("hidden");
-      setStatus(rs, firstTry ? "✓ 正确" : "✓ 写对了（这个词看过答案或改过，不算一次对，结束时会进错词表）", "ok");
+      setStatus(rs, firstTry ? "✓ 正确" : "✓ 写对了（用了提示或改过，不算一次对，会进错题本，全部写完后重练一遍）", "ok");
       updatePills();
+      advanceToNext();
+    }
+
+    // 跳过这一行：完成进度 +1，但不计对错、不进错题
+    function skipRow(rs){
+      if (rs.done || !session) return;
+      if (rs.timer) { clearTimeout(rs.timer); rs.timer = null; }
+      rs.done = true;
+      rs.skipped = true;
+      rs.firstTry = false;
+      session.doneCount++;
+      rs.el.classList.add("skipped");
+      var answerEl = rs.el.querySelector(".row-answer");
+      answerEl.classList.remove("hidden", "peeked");
+      rs.input.disabled = true;
+      rs.el.querySelector(".input-zone").classList.add("hidden");
+      rs.el.querySelector(".row-tools").classList.add("hidden");
+      setStatus(rs, "已跳过，这个词不计对错", "");
+      updatePills();
+      advanceToNext();
+    }
+
+    function advanceToNext(){
       var next = session.rows.find(function(r){ return !r.done; });
       if (next){
         setTimeout(function(){
@@ -932,22 +1235,30 @@ var BANKS = {
     /* ---------- 结束页 ---------- */
     function finishSession(){
       if (!session) return;
-      var wrongs = session.rows.filter(function(r){ return !r.firstTry; }).map(function(r){ return r.word; });
-      var total = session.words.length;
-      var score = session.goodCount;
+      var finished = session; // startSession 会换掉 session，先留住这一轮的数据
+      var wrongs = finished.rows.filter(function(r){ return !r.firstTry && !r.skipped; }).map(function(r){ return r.word; });
+      var skippedCount = finished.rows.filter(function(r){ return r.skipped; }).length;
+      var attempted = finished.words.length - skippedCount;
+      // 错词自动收进首页错题本
+      wrongs.forEach(ebAdd);
+      renderErrorBook();
+      var score = finished.goodCount;
       $("done-score").textContent = score;
-      $("done-total").textContent = total;
-      var pct = total ? Math.round(score / total * 100) : 0;
-      $("done-pct").textContent = "一次写对 " + pct + "%";
+      $("done-total").textContent = attempted;
+      var pct = attempted ? Math.round(score / attempted * 100) : 100;
+      $("done-pct").textContent = "一次写对 " + pct + "%" + (skippedCount ? "（跳过 " + skippedCount + " 个，不计对错）" : "");
       $("done-msg").textContent =
         pct === 100 ? "全都一次写对，太稳了！" :
-        pct >= 80 ? "很棒！把错词再练一轮就记牢了。" :
-        pct >= 50 ? "过半啦，错词已经收集好了，集中练一遍。" :
-                    "没关系，错词都在下面，练一遍再来。";
+        pct >= 80 ? "很棒！错词马上再练一轮就记牢了。" :
+        pct >= 50 ? "过半啦，错词已经收集好了，马上集中再练一遍。" :
+                    "没关系，错词都在下面，马上再练一遍。";
       var wrap = $("done-wrong-wrap");
       wrap.innerHTML = "";
+      // 第一轮有错词：结束后自动把错词再默写一遍（重练轮里再错就不再自动循环）
+      var willRedo = wrongs.length > 0 && !finished.isRedo;
+      var redoNote = $("redo-note");
       if (wrongs.length){
-        var html = '<p class="wrong-title">这些词没一次写对（' + wrongs.length + ' 个）</p><div class="wrong-list">';
+        var html = '<p class="wrong-title">这些词没一次写对（含用了眼睛／喇叭提示的，共 ' + wrongs.length + ' 个）</p><div class="wrong-list">';
         wrongs.forEach(function(w){
           html += '<div class="wrow"><span class="w-jp jp"></span>' +
             (w.kanji !== w.kana ? '<span class="w-kana jp"></span>' : '') +
@@ -963,22 +1274,40 @@ var BANKS = {
           if (k) k.textContent = w.kana;
           rows[i].querySelector(".w-cn").textContent = w.cn;
         });
-        $("btn-wrong-practice").classList.remove("hidden");
-        $("btn-wrong-practice").onclick = function(){ startSession(wrongs.slice(), "wrongs"); };
+        var wp = $("btn-wrong-practice");
+        wp.classList.remove("hidden");
+        wp.textContent = willRedo ? "立即重练错词" : "只练错词";
+        wp.onclick = function(){ startSession(wrongs.slice(), "wrongs", { isRedo: true, modeLabel: "错词重练" }); };
       } else {
         wrap.innerHTML = '<div class="all-right">全部一次写对，没有错词 🎉</div>';
         $("btn-wrong-practice").classList.add("hidden");
+      }
+      if (willRedo){
+        redoNote.textContent = "错词已收进错题本，4 秒后自动开始重练这一遍 →";
+        redoNote.classList.remove("hidden");
+        redoTimer = setTimeout(function(){
+          redoTimer = null;
+          startSession(wrongs.slice(), "wrongs", { isRedo: true, modeLabel: "错词重练" });
+        }, 4000);
+      } else {
+        redoNote.classList.add("hidden");
       }
       show("done");
     }
     $("btn-again").addEventListener("click", function(){
       if (!session) return;
-      startSession(session.words.slice(), session.sourceKey);
+      startSession(session.words.slice(), session.sourceKey, { isRedo: session.isRedo, modeLabel: session.modeLabel });
     });
-    $("btn-home").addEventListener("click", function(){ show("home"); });
+    $("btn-home").addEventListener("click", function(){
+      if (redoTimer) { clearTimeout(redoTimer); redoTimer = null; }
+      $("redo-note").classList.add("hidden");
+      renderErrorBook();
+      show("home");
+    });
 
     renderBanks();
     renderWordlist();
+    renderErrorBook();
     </script>
   </body>
 </html>
