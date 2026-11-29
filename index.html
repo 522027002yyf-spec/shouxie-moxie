@@ -153,10 +153,12 @@
       .row-answer.peeked .a-kanji{ text-decoration:underline dotted var(--line-strong); text-underline-offset:4px; }
 
       .write-zone{
-        position:relative; margin-top:8px;
+        position:relative; margin-top:8px; height:112px;
         border-bottom:2px solid #a9a9a2;
       }
-      .write-zone canvas{ display:block; width:100%; height:96px; touch-action:none; }
+      /* 双层画布：底层放写完的笔画，顶层只画正在写的这一笔 */
+      .write-zone canvas{ position:absolute; inset:0; display:block; width:100%; height:100%; touch-action:none; }
+      .write-zone .cv-live{ pointer-events:none; }
       .cursor-bar{
         position:absolute; left:1px; bottom:10px; width:2.5px; height:30px;
         background:var(--blue); border-radius:2px; pointer-events:none;
@@ -219,7 +221,7 @@
       }
       @media (max-width:380px){
         .row-cn{ font-size:17px; }
-        .write-zone canvas{ height:88px; }
+        .write-zone{ height:100px; }
         .btn-mini{ padding:0 10px; font-size:13px; }
       }
     </style>
@@ -660,7 +662,7 @@ var BANKS = {
           '</span>' +
         '</div>' +
         '<div class="row-answer jp hidden"><span class="a-kanji"></span> <span class="a-kana"></span></div>' +
-        '<div class="write-zone"><canvas></canvas><span class="cursor-bar"></span></div>' +
+        '<div class="write-zone"><canvas class="cv-base"></canvas><canvas class="cv-live"></canvas><span class="cursor-bar"></span></div>' +
         '<div class="row-tools">' +
           '<button type="button" class="btn-mini btn-undo">↩ 撤销一笔</button>' +
           '<button type="button" class="btn-mini btn-clear">清除</button>' +
@@ -670,15 +672,17 @@ var BANKS = {
       el.querySelector(".row-cn").textContent = word.cn;
       var rs = {
         word: word, idx: idx, el: el,
-        canvas: el.querySelector("canvas"),
-        ctx: null,
+        canvas: el.querySelector(".cv-base"),
+        live: el.querySelector(".cv-live"),
+        ctx: null, lctx: null,
         strokes: [], cur: null, drawing: false,
-        t0: 0, drawnPts: 0, lastMid: null,
+        t0: 0, rect: null, raf: 0, pred: null,
         cssW: 0, cssH: 0,
         done: false, peeked: false, manualFails: 0,
         checking: false, timer: null, version: 0
       };
       rs.ctx = rs.canvas.getContext("2d");
+      rs.lctx = rs.live.getContext("2d");
       wireRow(rs);
       return rs;
     }
@@ -722,21 +726,26 @@ var BANKS = {
       rs.el.querySelector(".btn-undo").addEventListener("click", function(){
         if (rs.done) return;
         if (rs.timer) { clearTimeout(rs.timer); rs.timer = null; }
+        if (rs.raf) { cancelAnimationFrame(rs.raf); rs.raf = 0; }
         rs.strokes.pop();
+        rs.cur = null; rs.pred = null;
         rs.version++;
         if (!rs.strokes.length) rs.t0 = 0;
-        redrawRow(rs);
+        clearLive(rs);
+        redrawBase(rs);
         setStatus(rs, "", "");
       });
       rs.el.querySelector(".btn-clear").addEventListener("click", function(){
         if (rs.done) return;
         if (rs.timer) { clearTimeout(rs.timer); rs.timer = null; }
+        if (rs.raf) { cancelAnimationFrame(rs.raf); rs.raf = 0; }
         rs.strokes = [];
-        rs.cur = null; rs.drawing = false;
+        rs.cur = null; rs.pred = null; rs.drawing = false;
         if (activeRow === rs) { activeRow = null; activePointer = null; }
         rs.t0 = 0;
         rs.version++;
-        redrawRow(rs);
+        clearLive(rs);
+        redrawBase(rs);
         setStatus(rs, "", "");
       });
       rs.el.querySelector(".btn-check").addEventListener("click", function(){
@@ -760,79 +769,84 @@ var BANKS = {
       if (!r.width) return;
       var oldW = rs.cssW;
       rs.cssW = r.width; rs.cssH = r.height;
+      rs.rect = null;
       var dpr = window.devicePixelRatio || 1;
       rs.canvas.width = Math.round(rs.cssW * dpr);
       rs.canvas.height = Math.round(rs.cssH * dpr);
+      rs.live.width = rs.canvas.width;
+      rs.live.height = rs.canvas.height;
       rs.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      rs.lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (oldW && Math.abs(oldW - rs.cssW) > 1){
         var ratio = rs.cssW / oldW;
         rs.strokes.forEach(function(s){
           s.xs = s.xs.map(function(v){ return v * ratio; });
         });
       }
-      redrawRow(rs);
+      redrawBase(rs);
+      clearLive(rs);
     }
-    function inkStyle(rs){
-      rs.ctx.strokeStyle = "#23262b";
-      rs.ctx.lineWidth = 3.6;
-      rs.ctx.lineCap = "round";
-      rs.ctx.lineJoin = "round";
+    function inkStyle(ctx){
+      ctx.strokeStyle = "#23262b";
+      ctx.lineWidth = 3.6;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
     }
-    function drawStroke(rs, s){
-      var ctx = rs.ctx;
-      if (!s.xs.length) return;
+    // 一条完整的平滑路径：中间采样点用二次曲线穿过，最后一段直接连到最后一个采样点（笔尖处），墨迹不拖尾
+    function strokePath(ctx, s){
+      var n = s.xs.length;
+      if (!n) return;
       ctx.beginPath();
-      if (s.xs.length === 1){
+      if (n === 1){
         ctx.moveTo(s.xs[0], s.ys[0]);
         ctx.lineTo(s.xs[0] + 0.1, s.ys[0] + 0.1);
       } else {
         ctx.moveTo(s.xs[0], s.ys[0]);
-        for (var i = 1; i < s.xs.length - 1; i++){
+        for (var i = 1; i < n - 1; i++){
           var mx = (s.xs[i] + s.xs[i + 1]) / 2;
           var my = (s.ys[i] + s.ys[i + 1]) / 2;
           ctx.quadraticCurveTo(s.xs[i], s.ys[i], mx, my);
         }
-        ctx.lineTo(s.xs[s.xs.length - 1], s.ys[s.ys.length - 1]);
+        ctx.lineTo(s.xs[n - 1], s.ys[n - 1]);
       }
       ctx.stroke();
     }
-    function redrawRow(rs){
+    // 底层：只重画已完成的笔画（撤销/清除/改尺寸时才调用，写字过程中从不碰它）
+    function redrawBase(rs){
       rs.ctx.clearRect(0, 0, rs.cssW, rs.cssH);
-      inkStyle(rs);
-      rs.strokes.forEach(function(s){ drawStroke(rs, s); });
+      inkStyle(rs.ctx);
+      rs.strokes.forEach(function(s){ if (s !== rs.cur) strokePath(rs.ctx, s); });
       rs.el.querySelector(".cursor-bar").style.display = rs.strokes.length ? "none" : "block";
     }
-    // 写字时只画笔尖新走的那一小段，不整行重绘，线条才跟手
-    function drawLive(rs){
+    function clearLive(rs){
+      rs.lctx.clearRect(0, 0, rs.cssW, rs.cssH);
+    }
+    // 顶层：正在写的这一笔每帧整笔重画，路径直达笔尖；浏览器的预测点也画上（只画不存，不进识别数据）
+    function drawLiveFrame(rs){
+      rs.raf = 0;
+      clearLive(rs);
       if (!rs.cur) return;
-      inkStyle(rs);
-      var ctx = rs.ctx;
-      var xs = rs.cur.xs, ys = rs.cur.ys;
-      if (rs.drawnPts === 0){
+      inkStyle(rs.lctx);
+      strokePath(rs.lctx, rs.cur);
+      if (rs.pred && rs.pred.length){
+        var ctx = rs.lctx;
+        var n = rs.cur.xs.length;
         ctx.beginPath();
-        ctx.moveTo(xs[0], ys[0]);
-        ctx.lineTo(xs[0] + 0.1, ys[0] + 0.1);
+        ctx.moveTo(rs.cur.xs[n - 1], rs.cur.ys[n - 1]);
+        for (var i = 0; i < rs.pred.length; i++) ctx.lineTo(rs.pred[i].x, rs.pred[i].y);
         ctx.stroke();
-        rs.lastMid = { x: xs[0], y: ys[0] };
-        rs.drawnPts = 1;
       }
-      while (rs.drawnPts < xs.length){
-        var i = rs.drawnPts;
-        var mx = (xs[i - 1] + xs[i]) / 2;
-        var my = (ys[i - 1] + ys[i]) / 2;
-        ctx.beginPath();
-        ctx.moveTo(rs.lastMid.x, rs.lastMid.y);
-        ctx.quadraticCurveTo(xs[i - 1], ys[i - 1], mx, my);
-        ctx.stroke();
-        rs.lastMid = { x: mx, y: my };
-        rs.drawnPts++;
-      }
+    }
+    function queueLive(rs){
+      if (rs.raf) return;
+      rs.raf = requestAnimationFrame(function(){ drawLiveFrame(rs); });
     }
     function wireCanvas(rs){
       var pad = rs.canvas;
       function pos(e){
-        var r = pad.getBoundingClientRect();
-        return { x: e.clientX - r.left, y: e.clientY - r.top };
+        // 画布位置只在落笔/滚动/改尺寸时量一次，移动中不反复量布局，免得拖慢每一帧
+        if (!rs.rect) rs.rect = pad.getBoundingClientRect();
+        return { x: e.clientX - rs.rect.left, y: e.clientY - rs.rect.top };
       }
       pad.addEventListener("pointerdown", function(e){
         if (rs.done) return;
@@ -841,6 +855,7 @@ var BANKS = {
         e.preventDefault();
         clearTextSelection();
         try { pad.setPointerCapture(e.pointerId); } catch (err) {}
+        rs.rect = pad.getBoundingClientRect();
         rs.drawing = true;
         activePointer = e.pointerId;
         activeRow = rs;
@@ -849,10 +864,9 @@ var BANKS = {
         rs.cur = { xs: [p.x], ys: [p.y], ts: [Math.max(0, Math.round(performance.now() - rs.t0))] };
         rs.strokes.push(rs.cur);
         rs.version++;
-        rs.drawnPts = 0;
-        rs.lastMid = null;
+        rs.pred = null;
         rs.el.querySelector(".cursor-bar").style.display = "none";
-        drawLive(rs);
+        queueLive(rs);
       });
       pad.addEventListener("pointermove", function(e){
         if (!rs.drawing || !rs.cur) return;
@@ -867,22 +881,38 @@ var BANKS = {
           var p = pos(evts[n]);
           var lastX = rs.cur.xs[rs.cur.xs.length - 1];
           var lastY = rs.cur.ys[rs.cur.ys.length - 1];
-          if (Math.hypot(p.x - lastX, p.y - lastY) < 1.2) continue;
+          if (Math.hypot(p.x - lastX, p.y - lastY) < 1.0) continue;
           rs.cur.xs.push(p.x);
           rs.cur.ys.push(p.y);
           rs.cur.ts.push(Math.max(0, Math.round(performance.now() - rs.t0)));
         }
-        drawLive(rs);
+        rs.pred = null;
+        try {
+          if (e.getPredictedEvents){
+            var pr = e.getPredictedEvents();
+            if (pr && pr.length){
+              rs.pred = [];
+              for (var k = 0; k < pr.length; k++) rs.pred.push(pos(pr[k]));
+            }
+          }
+        } catch (err) {}
+        queueLive(rs);
       });
       function end(e){
         if (e && activePointer !== null && e.pointerId !== activePointer) return;
         var was = rs.drawing;
         rs.drawing = false;
         if (activeRow === rs) { activeRow = null; activePointer = null; }
-        rs.cur = null;
-        rs.drawnPts = 0;
-        rs.lastMid = null;
-        if (was) redrawRow(rs);
+        if (rs.raf) { cancelAnimationFrame(rs.raf); rs.raf = 0; }
+        if (was && rs.cur){
+          // 抬笔：把这一笔按同一条路径盖到底层，顶层清空——抬笔前后笔画形状完全一致，不跳不变形
+          inkStyle(rs.ctx);
+          strokePath(rs.ctx, rs.cur);
+          rs.cur = null;
+          rs.pred = null;
+          clearLive(rs);
+          rs.el.querySelector(".cursor-bar").style.display = rs.strokes.length ? "none" : "block";
+        }
         // 停笔 2 秒后整词自动识别一次：只是看看写对没有，认错了什么都不动，笔迹原样留着
         if (was && !rs.done && rs.strokes.length){
           if (rs.timer) clearTimeout(rs.timer);
@@ -892,6 +922,11 @@ var BANKS = {
       pad.addEventListener("pointerup", end);
       pad.addEventListener("pointercancel", end);
     }
+    // 页面一滚动，缓存的画布位置就失效，下次落笔/移动时重新量
+    window.addEventListener("scroll", function(){
+      if (!session) return;
+      session.rows.forEach(function(rs){ rs.rect = null; });
+    }, { passive: true });
     var resizeTimer = null;
     window.addEventListener("resize", function(){
       if (!session || $("view-quiz").classList.contains("hidden")) return;
