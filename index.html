@@ -170,9 +170,27 @@
         font-size:16px; font-weight:500; min-height:50px;
       }
       .btn-tool:active{ background:#eef6f2; }
-      .btn-selfeval{
-        width:100%; margin-top:6px; font-size:15px; color:var(--indigo); min-height:44px; font-weight:500;
+      .btn-look{
+        width:100%; margin-top:12px; background:var(--indigo-soft); color:var(--indigo);
+        border:1.5px solid #bfd6ea; border-radius:12px;
+        font-size:16px; font-weight:700; min-height:50px;
       }
+      .btn-look:active{ background:#d3e4f2; }
+      .answer-banner{
+        margin-top:14px; background:var(--indigo-soft); border:1.5px solid #bfd6ea;
+        border-radius:12px; padding:12px 10px 10px;
+      }
+      .answer-banner .ab-label{ font-size:12px; font-weight:700; color:var(--indigo); letter-spacing:.15em; }
+      .answer-banner .ab-word{ font-size:30px; font-weight:700; line-height:1.3; margin-top:2px; }
+      .answer-banner .ab-kana{ font-size:19px; color:var(--indigo); font-weight:500; }
+      .answer-banner .ab-note{ font-size:13px; color:var(--ink-soft); margin-top:4px; }
+      .char-teach{
+        margin:10px auto 0; max-width:400px; background:#fdf6e3; border:1.5px solid #ecd28f;
+        border-radius:12px; padding:10px 12px; text-align:center;
+      }
+      .char-teach .ct-label{ display:block; font-size:13px; font-weight:700; color:#8a6d1a; }
+      .char-teach .ct-char{ display:block; font-size:46px; font-weight:700; line-height:1.25; color:var(--ink); }
+      .char-teach .ct-note{ display:block; font-size:13px; color:var(--ink-soft); }
 
       /* 反馈区 */
       .feedback{ margin-top:14px; border-radius:var(--radius); padding:18px 16px; text-align:center; }
@@ -276,7 +294,7 @@
         </div>
 
         <button class="btn-start" id="btn-start" type="button">开始默写</button>
-        <p class="home-note">写错的字会当场提示、重写那个字就行；<br />识别不了的时候可以看答案自己评。</p>
+        <p class="home-note">同一个字写错两次，会直接提示这个字的正确答案，照着写对了再继续；<br />不会写可以看答案，看完要照着答案写一遍才进下一题。</p>
       </section>
 
       <!-- ============ 答题页 ============ -->
@@ -291,11 +309,24 @@
         <div class="prompt-card">
           <div class="prompt-label">中文意思</div>
           <div class="prompt-cn" id="prompt-cn">—</div>
-          <div class="prompt-hint">一个字一个字写——假名、汉字都可以</div>
+          <div class="prompt-hint">一个字一个字写——假名、汉字都可以；拗音（きゃ・しゅ）连着写进同一个格子也行</div>
+          <div class="answer-banner hidden" id="answer-banner">
+            <div class="ab-label">正确答案</div>
+            <div class="ab-word jp"><span id="ab-kanji"></span><span class="ab-kana" id="ab-kana"></span></div>
+            <div class="ab-note" id="ab-note"></div>
+          </div>
           <div class="slots jp" id="slots"></div>
         </div>
 
+        <button class="btn-look" id="btn-look" type="button">不会写？看答案（看完要照着写一遍）</button>
+
         <div class="char-status" id="char-status">在下面大格子里写第一个字</div>
+
+        <div class="char-teach hidden" id="char-teach">
+          <span class="ct-label">这个字写错两次了，正确答案是</span>
+          <span class="ct-char jp" id="ct-char"></span>
+          <span class="ct-note">照着在下面格子里写一遍，写对了再继续下一个字</span>
+        </div>
 
         <div class="canvas-wrap" id="canvas-wrap">
           <div class="canvas-empty-hint" id="canvas-hint">在这里写一个字</div>
@@ -307,7 +338,6 @@
             <button class="btn-tool" id="btn-undo" type="button">↩ 撤销一笔</button>
             <button class="btn-tool" id="btn-clear" type="button">清除重写</button>
           </div>
-          <button class="btn-selfeval" id="btn-look" type="button">不会写 / 想自评？直接看答案</button>
         </div>
 
         <p class="judging hidden" id="judging">正在识别你的字迹…</p>
@@ -564,6 +594,10 @@
     var recognizing = false; // 正在识别当前字
     var recogTimer = null;   // 停笔后自动识别的计时器
     var pendingFail = false; // 当前字的笔迹已识别过一次但没对上（可能只是还没写完，不清屏、不算错，等补完笔画再识别）
+    var rewriteMode = false; // 看过整词答案后的重写模式：照着答案把整词写对才进下一题（不计分）
+    var recogEpoch = 0;      // 识别代次：切题/进重写时自增，让在途的旧识别结果作废
+    var charStrikes = 0;     // 当前这个字（或拗音组合）连续写错的次数：满 2 次就提示这个字的答案
+    var teachUnit = null;    // 单字提示中：{channel:"kana"|"kanji", text:"しゅ", len:2}，照着写对才解除
 
     function $(id){ return document.getElementById(id); }
     function wordObj(a){ return { kanji:a[0], kana:a[1], cn:a[2] }; }
@@ -667,11 +701,18 @@
       charMistakes = 0;
       recognizing = false;
       pendingFail = false;
+      rewriteMode = false;
+      recogEpoch++;
+      charStrikes = 0;
+      teachUnit = null;
       if (recogTimer) { clearTimeout(recogTimer); recogTimer = null; }
       clearPad();
       $("feedback").innerHTML = "";
       $("judging").classList.add("hidden");
       $("write-area").classList.remove("hidden");
+      $("answer-banner").classList.add("hidden");
+      $("char-teach").classList.add("hidden");
+      $("btn-look").classList.remove("hidden");
       renderWritten();
       setCharStatus("在下面大格子里写字，假名或汉字都行", "");
       var w = current();
@@ -788,8 +829,15 @@
     $("btn-clear").addEventListener("click", function(){
       if (judged || recognizing) return;
       if (recogTimer) { clearTimeout(recogTimer); recogTimer = null; }
-      // 已经写了、识别也没对上、又主动清掉重写——这一次算这个字没写对
-      if (pendingFail && strokes.length) charMistakes++;
+      // 已经写了、识别也没对上、又主动清掉重写——这一次算这个字没写对（单字提示中除外）
+      if (pendingFail && strokes.length && !teachUnit){
+        if (!rewriteMode) charMistakes++;
+        charStrikes++;
+        pendingFail = false;
+        clearPad();
+        if (charStrikes >= 2) enterCharTeach();
+        return;
+      }
       pendingFail = false;
       clearPad();
     });
@@ -825,6 +873,20 @@
     function charMatch(candidateChar, expectedChar){
       if (!candidateChar || !expectedChar) return false;
       return kataToHira(candidateChar) === kataToHira(expectedChar);
+    }
+    // 候选整体正好是「剩余未写部分」的前缀时，返回它吃掉的字数；不是完整前缀返回 0。
+    // 拗音连着写（し+ゅ 写在一个格子里）时，识别返回的是「しゅ」这种两字候选，
+    // 必须整段吃掉——只取首字的话第一格只算 し、下一格又等 ゅ，永远对不上。
+    function fullPrefixLen(candidate, expectedArr, pos, isKana){
+      var cArr = Array.from(isKana ? kataToHira(normalize(candidate)) : normalize(candidate));
+      if (!cArr.length) return 0;
+      var rem = expectedArr.slice(pos);
+      if (cArr.length > rem.length) return 0;
+      for (var i = 0; i < cArr.length; i++){
+        var e = isKana ? kataToHira(rem[i]) : rem[i];
+        if (cArr[i] !== e) return 0;
+      }
+      return cArr.length;
     }
     function recognize(){
       var r = pad.getBoundingClientRect();
@@ -898,15 +960,20 @@
       if (judged || recognizing || !strokes.length || !session) return;
       if (wordComplete()) return;
       var w = current();
+      var epoch = recogEpoch;
       recognizing = true;
       setCharStatus("正在识别这个字…", "");
       recognize().then(function(cands){
         recognizing = false;
+        if (epoch !== recogEpoch) return; // 期间已切题或进了重写，这次结果作废
         if (!session || session.words[session.idx] !== w) return; // 已切题
         if (judged) return; // 已打开看答案自评
         if (!cands || !cands.length){
           // 没返回候选多半是字还没写完或笔迹太乱：不清屏、不算错，留着笔迹等补笔后再识别
-          if (!pendingFail){
+          if (teachUnit){
+            clearPad();
+            setCharStatus("没识别出来——照着上面提示的「" + teachUnit.text + "」再写一遍", "err");
+          } else if (!pendingFail){
             pendingFail = true;
             setCharStatus("还没识别出来——没写完就接着写完这个字", "");
           } else {
@@ -916,14 +983,26 @@
           }
           return;
         }
-        // 候选里只要有一个首字对上假名通道或汉字通道，就算识别成功
-        var hit = null;
+        // 候选与「还没写的部分」做前缀匹配：单字对上即可；拗音连着写时返回的两字候选
+        // （如「しゅ」）要整段吃掉。多字匹配只认排名前 4 的候选里最长的那个，
+        // 避免排名靠后的猜测候选把没写的字也吃掉；单字匹配仍按候选顺序取第一个。
+        var hit = null, singleHit = null;
         for (var i = 0; i < cands.length; i++){
-          var c = firstCharOf(cands[i]);
-          if (!c) continue;
-          var kHit = kanaAlive && charMatch(c, kanaChars()[kanaPos]);
-          var jHit = kanjiAlive && (c === kanjiChars()[kanjiPos]);
-          if (kHit || jHit) { hit = { kHit: kHit, jHit: jHit }; break; }
+          var kLen = kanaAlive ? fullPrefixLen(cands[i], kanaChars(), kanaPos, true) : 0;
+          var jLen = kanjiAlive ? fullPrefixLen(cands[i], kanjiChars(), kanjiPos, false) : 0;
+          if (!kLen && !jLen) continue;
+          var h = { kLen: kLen, jLen: jLen, len: Math.max(kLen, jLen) };
+          if (h.len >= 2){
+            if (i < 4 && (!hit || h.len > hit.len)) hit = h;
+          } else if (!singleHit) singleHit = h;
+        }
+        if (!hit) hit = singleHit;
+        if (hit && teachUnit && !hitCoversTeach(hit)){
+          // 单字提示中：写的不是提示的那个字（或拗音组合），不算对、也不算错，提示照着写
+          pendingFail = false;
+          clearPad();
+          setCharStatus("照着上面提示的「" + teachUnit.text + "」写一遍", "err");
+          return;
         }
         if (hit) acceptChar(hit);
         else if (!pendingFail){
@@ -935,50 +1014,113 @@
         else wrongCharAttempt(firstCharOf(cands[0]));
       }).catch(function(){
         recognizing = false;
+        if (epoch !== recogEpoch) return;
         if (!session || session.words[session.idx] !== w) return;
         if (judged) return;
+        if (rewriteMode || teachUnit){
+          // 重写/单字提示中识别连不上：笔迹留着，网络恢复后补一笔会重新识别
+          setCharStatus("识别服务连不上——检查一下网络，笔迹还在，恢复后接着写就会重新识别", "err");
+          return;
+        }
         showSelfEval("识别服务连不上，看答案自己评一下");
       });
     }
     function acceptChar(hit){
       pendingFail = false;
+      charStrikes = 0; // 写对了，连错计数清零
+      if (teachUnit){
+        teachUnit = null;
+        $("char-teach").classList.add("hidden");
+      }
       var display;
-      if (hit.kHit && hit.jHit){
-        display = kanaChars()[kanaPos]; // 两通道同字（如送假名的「し」）
-        kanaPos++;
-        kanjiPos++;
-      } else if (hit.kHit){
-        display = kanaChars()[kanaPos];
-        kanaPos++;
+      if (hit.kLen && hit.jLen){
+        display = kanaChars().slice(kanaPos, kanaPos + hit.kLen).join(""); // 两通道同字（如只有假名的词）
+        kanaPos += hit.kLen;
+        kanjiPos += hit.jLen;
+      } else if (hit.kLen){
+        display = kanaChars().slice(kanaPos, kanaPos + hit.kLen).join("");
+        kanaPos += hit.kLen;
         kanjiAlive = false;
       } else {
-        display = kanjiChars()[kanjiPos];
-        kanjiPos++;
+        display = kanjiChars().slice(kanjiPos, kanjiPos + hit.jLen).join("");
+        kanjiPos += hit.jLen;
         kanaAlive = false;
       }
       writtenChars.push(display);
       renderWritten();
       clearPad();
       if (wordComplete()){
-        finishWordChars();
+        if (rewriteMode) finishRewrite();
+        else finishWordChars();
       } else {
         setCharStatus("对了！接着写下一个字", "ok");
       }
     }
     function wrongCharAttempt(recogChar){
       pendingFail = false;
-      charMistakes++;
+      if (teachUnit){
+        // 单字提示中写错：不计数、不给新提示，照着提示再写
+        clearPad();
+        setCharStatus("还不对——照着上面提示的「" + teachUnit.text + "」再写一遍", "err");
+        return;
+      }
+      if (!rewriteMode) charMistakes++;
+      charStrikes++;
       var wrap = $("canvas-wrap");
       wrap.classList.remove("shake");
       void wrap.offsetWidth; // 重启动画
       wrap.classList.add("shake");
       setTimeout(function(){ wrap.classList.remove("shake"); }, 350);
       clearPad();
+      if (charStrikes >= 2){
+        enterCharTeach(); // 同一个字连错两次：直接提示这个字的答案，照着写对才继续
+        return;
+      }
       if (recogChar){
         setCharStatus("识别到的是「" + recogChar + "」，不对——重写这一个字", "err");
       } else {
         setCharStatus("没识别出来——重写这一个字", "err");
       }
+    }
+
+    /* ================= 单字提示：连错两次，给这个字的答案，照着写 ================= */
+    var SMALL_KANA = "ゃゅょぁぃぅぇぉゎャュョァィゥェォヮ";
+    // 当前要写的下一个单位：假名通道按拗音组合算（字 + 跟在后面的小写假名），汉字通道按单字算。
+    // 哪条通道还活着就教哪条；两条都活着时默认教假名（她平时主要写假名）。
+    function nextTeachUnit(){
+      var useKana = kanaAlive; // kanjiAlive 已死时 kanaAlive 必为真；两条都活着也先教假名
+      if (!kanaAlive) useKana = false;
+      if (useKana && kanaPos < kanaChars().length){
+        var kc = kanaChars();
+        var text = kc[kanaPos];
+        var n = 1;
+        while (kanaPos + n < kc.length && SMALL_KANA.indexOf(kc[kanaPos + n]) >= 0){
+          text += kc[kanaPos + n];
+          n++;
+        }
+        return { channel: "kana", text: text, len: n };
+      }
+      if (kanjiAlive && kanjiPos < kanjiChars().length){
+        return { channel: "kanji", text: kanjiChars()[kanjiPos], len: 1 };
+      }
+      return null;
+    }
+    function hitCoversTeach(hit){
+      if (!teachUnit) return true;
+      if (teachUnit.channel === "kana") return hit.kLen >= teachUnit.len;
+      return hit.jLen >= 1;
+    }
+    function enterCharTeach(){
+      var unit = nextTeachUnit();
+      if (!unit) return;
+      teachUnit = unit;
+      charStrikes = 0;
+      pendingFail = false;
+      clearPad();
+      $("ct-char").textContent = unit.text;
+      $("char-teach").classList.remove("hidden");
+      setCharStatus("这个字写错两次了——看好上面的正确答案，照着写一遍", "err");
+      $("char-teach").scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
     function finishWordChars(){
       judged = true;
@@ -993,16 +1135,48 @@
         }, 750);
       } else {
         session.wrongs.push(w);
-        var fb = $("feedback");
-        fb.innerHTML = '<div class="feedback bad"><div class="fb-mark">✗</div>' +
-          '<div class="fb-title">正确答案是</div>' + answerHTML(w) +
-          '<div class="fb-recog">有 ' + charMistakes + ' 个字没一次写对，这个词记进错词本了</div>' +
-          '<div class="fb-btns"><button class="btn-next" type="button" id="fb-next">下一题</button></div></div>';
-        fillAnswer(fb, w);
-        fb.querySelector("#fb-next").addEventListener("click", nextQuestion);
-        setCharStatus("", "");
-        fb.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        enterRewrite("有 " + charMistakes + " 个字没一次写对，这个词记进错词本了——照着答案再写一遍，写对了才进下一题");
       }
+    }
+
+    /* ================= 看过答案后重写整词：写对才进下一题 ================= */
+    function enterRewrite(note){
+      var w = current();
+      rewriteMode = true;
+      judged = false;
+      recogEpoch++; // 让在途的旧识别结果作废
+      writtenChars = [];
+      kanaPos = 0;
+      kanjiPos = 0;
+      kanaAlive = true;
+      kanjiAlive = true;
+      charMistakes = 0;
+      charStrikes = 0;
+      teachUnit = null;
+      pendingFail = false;
+      if (recogTimer) { clearTimeout(recogTimer); recogTimer = null; }
+      clearPad();
+      renderWritten();
+      $("feedback").innerHTML = "";
+      $("judging").classList.add("hidden");
+      $("write-area").classList.remove("hidden");
+      $("char-teach").classList.add("hidden");
+      $("btn-look").classList.add("hidden");
+      $("ab-kanji").textContent = w.kanji;
+      $("ab-kana").textContent = (w.kanji !== w.kana) ? "　" + w.kana : "";
+      $("ab-note").textContent = note;
+      $("answer-banner").classList.remove("hidden");
+      setCharStatus("照着上面的答案，在下面格子里把这个词写一遍", "");
+      $("answer-banner").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    function finishRewrite(){
+      judged = true;
+      var w = current();
+      $("slots").classList.add("all-good");
+      setCharStatus("✓ 写对了！", "ok");
+      setTimeout(function(){
+        if (session && session.words[session.idx] === w) nextQuestion();
+      }, 900);
     }
 
     /* ================= 反馈 ================= */
@@ -1040,6 +1214,7 @@
     function showSelfEval(reason){
       judged = true; // 锁定画布，等待自评
       $("write-area").classList.add("hidden");
+      $("btn-look").classList.add("hidden");
       $("judging").classList.add("hidden");
       var w = current();
       var fb = $("feedback");
@@ -1058,8 +1233,11 @@
       fb.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
     $("btn-look").addEventListener("click", function(){
-      if (judged) return;
-      showSelfEval("对照答案，自己评一下");
+      if (judged || rewriteMode) return;
+      if (recogTimer) { clearTimeout(recogTimer); recogTimer = null; }
+      // 看答案 = 这个词没写出来：记进错词本，照着答案写一遍才进下一题
+      session.wrongs.push(current());
+      enterRewrite("这个词记进错词本了——照着答案写一遍，写对了才进下一题");
     });
 
     /* ================= 结束 ================= */
