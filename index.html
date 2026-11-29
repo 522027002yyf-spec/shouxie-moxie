@@ -227,10 +227,28 @@
         border-radius:var(--radius); padding:16px; text-align:center; font-size:17px; font-weight:700; margin-top:20px;
       }
       .done-btns{ display:flex; flex-direction:column; gap:10px; margin-top:22px; }
+      .btn-next-batch{
+        background:var(--good-dark); color:#fff; font-size:18px; font-weight:700;
+        border-radius:999px; min-height:56px; padding:0 18px;
+        box-shadow:0 3px 10px rgba(13,106,75,.28); line-height:1.35;
+      }
+      .btn-next-batch:active{ background:#095a3e; }
       .btn-wrong-practice{
         background:var(--ink); color:#fff; font-size:18px; font-weight:700;
         border-radius:999px; min-height:54px;
       }
+      .progress-note{
+        margin-top:10px; background:var(--sheet); border:1px solid var(--line); border-radius:12px;
+        padding:11px 14px; font-size:14.5px; color:var(--ink-soft); line-height:1.55;
+        display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+      }
+      .progress-note b{ color:var(--ink); }
+      .btn-reset-progress{
+        margin-left:auto; flex:0 0 auto; min-height:36px; padding:0 12px; border-radius:999px;
+        border:1.5px solid var(--line-strong); background:#fff; color:var(--ink-soft);
+        font-size:13.5px; font-weight:600; white-space:nowrap;
+      }
+      .btn-reset-progress:active{ background:#f0f0ec; }
       .btn-again{
         background:var(--sheet); border:1.5px solid var(--line-strong); font-size:17px; font-weight:500;
         border-radius:999px; min-height:52px;
@@ -358,6 +376,9 @@
       .cur-name{ display:block; font-size:20px; font-weight:800; line-height:1.3; }
       .cur-prog{ display:block; margin-top:3px; font-size:15px; color:var(--muted); }
       .cur-prog b{ font-size:23px; font-weight:900; color:var(--ink); }
+      .cur-next{ display:block; margin-top:2px; font-size:13.5px; color:var(--good-dark); font-weight:600; }
+      .seg-count{ flex-wrap:wrap; border-radius:18px; }
+      .seg-count button{ flex:1 1 21%; }
       .btn-switch{
         flex:0 0 auto; min-height:40px; padding:0 6px; font-size:16px; font-weight:700;
         color:var(--good-dark); white-space:nowrap;
@@ -422,7 +443,8 @@
             <span class="cur-icon"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M55 4l1 2.4L58.5 7.5 56 8.6 55 11l-1-2.4L51.5 7.5 54 6.4z" fill="#f7b731"/><circle cx="7.5" cy="17" r="2.2" fill="#f7b731"/><ellipse cx="25" cy="56" rx="4.6" ry="2.4" fill="#2c8a57"/><ellipse cx="43" cy="56" rx="4.6" ry="2.4" fill="#2c8a57"/><rect x="15" y="8" width="36" height="46" rx="7" fill="#3cb371" stroke="#2c8a57" stroke-width="2.5"/><path d="M22 13v36" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="0.5 5" opacity=".65"/><path d="M41 8v11.5l3.2-2.6 3.2 2.6V8z" fill="#ff6b6b"/><ellipse cx="24.5" cy="35.5" rx="3.2" ry="2" fill="#ffa4b8"/><ellipse cx="46.5" cy="35.5" rx="3.2" ry="2" fill="#ffa4b8"/><path d="M27 29.5q2.6-3.6 5.2 0" fill="none" stroke="#1f3d2b" stroke-width="2.4" stroke-linecap="round"/><path d="M38.8 29.5q2.6-3.6 5.2 0" fill="none" stroke="#1f3d2b" stroke-width="2.4" stroke-linecap="round"/><path d="M32.6 36.5q2.9 2.9 5.8 0" fill="none" stroke="#1f3d2b" stroke-width="2.4" stroke-linecap="round"/><path d="M29 49.4c-3.6-2.8-5.1-4.4-5.1-6.3 0-1.7 1.3-2.9 2.9-2.9 1 0 1.8.5 2.2 1.3.4-.8 1.2-1.3 2.2-1.3 1.6 0 2.9 1.2 2.9 2.9 0 1.9-1.5 3.5-5.1 6.3z" fill="#ff7d9c"/></svg></span>
             <span class="cur-info">
               <span class="cur-name" id="cur-bank-name">Day 22 · 100词</span>
-              <span class="cur-prog">本轮 <b id="cur-round">20</b> / <span id="cur-total-words">100</span> 词</span>
+              <span class="cur-prog">已默 <b id="cur-done-count">0</b> / <span id="cur-total-words">100</span> 词 · 本轮 <span id="cur-round">20</span> 个</span>
+              <span class="cur-next" id="cur-next-range">下一组：第 1–20 个</span>
             </span>
             <button class="btn-switch" id="btn-switch" type="button">切换 ›</button>
           </div>
@@ -495,16 +517,23 @@
           <button type="button" data-order="rand">随机练习</button>
         </div>
 
-        <p class="sec-label">这一轮练多少个</p>
-        <div class="seg" id="seg-count">
+        <p class="sec-label">每轮默多少个（自己挑）</p>
+        <div class="seg seg-count" id="seg-count">
           <button type="button" data-count="10">10 个</button>
           <button type="button" data-count="20" class="sel">20 个</button>
+          <button type="button" data-count="30">30 个</button>
+          <button type="button" data-count="40">40 个</button>
           <button type="button" data-count="50">50 个</button>
-          <button type="button" data-count="all">全部</button>
+          <button type="button" data-count="60">60 个</button>
+          <button type="button" data-count="100">100 个</button>
+        </div>
+        <div class="progress-note" id="progress-note">
+          <span id="progress-text">顺序练习不重复：一组组往后顺延，整本默完才从头开始。</span>
+          <button class="btn-reset-progress" id="btn-reset-progress" type="button">从头开始</button>
         </div>
 
         <button class="btn-start" id="btn-start-2" type="button">开始默写</button>
-        <p class="home-note">用 Apple Pencil 在框里写，假名、汉字都可以，拗音（きゃ・しゅ）也连着写；<br />写对了会自动跳到下一行，也可以点「✓ 写好了」马上对答案；<br />写错了直接在框里改，或用「删一字」「清除」重写；<br />点眼睛看答案、点喇叭听读音都算用了提示：这个词不算一次对，会进错题，全部写完后自动重练一遍；<br />觉得太简单不用写的词，点中文右边的「跳过」；想重点记的词，点中文左边的 ☆ 收进错题本；<br />喇叭是日本母语者真人发音，少数没录音的词（そろそろ・おしまい・だるい・にこにこ）暂时用设备语音。<br />如果笔写不出字（还没开日语手写）：打开 iPad「设置 → 通用 → 键盘 → 键盘 → 添加新键盘 → 日语」，勾选「手写」；<br />再确认「设置 → Apple Pencil」里的「随手写」是打开的，之后拿笔点进框里就能直接写。</p>
+        <p class="home-note">每轮个数自己挑（10／20／30／40／50／60／100）；顺序练习按顺序顺延、不重复：比如词库 100 个、每轮选 10 个，第一组第 1–10 个，写完在结束页点「继续下一组」就是第 11–20 个，一直往后；首页词本卡会显示已默进度（如 30/100），整本全部默完后才从头开始新一轮；想重头来点进度条旁的「从头开始」。<br />用 Apple Pencil 在框里写，假名、汉字都可以，拗音（きゃ・しゅ）也连着写；<br />写对了会自动跳到下一行，也可以点「✓ 写好了」马上对答案；<br />写错了直接在框里改，或用「删一字」「清除」重写；<br />点眼睛看答案、点喇叭听读音都算用了提示：这个词不算一次对，会进错题，全部写完后自动重练一遍；<br />觉得太简单不用写的词，点中文右边的「跳过」；想重点记的词，点中文左边的 ☆ 收进错题本；<br />喇叭是日本母语者真人发音，少数没录音的词（そろそろ・おしまい・だるい・にこにこ）暂时用设备语音。<br />如果笔写不出字（还没开日语手写）：打开 iPad「设置 → 通用 → 键盘 → 键盘 → 添加新键盘 → 日语」，勾选「手写」；<br />再确认「设置 → Apple Pencil」里的「随手写」是打开的，之后拿笔点进框里就能直接写。</p>
       </section>
 
       <!-- ============ 答题页：清单式 ============ -->
@@ -528,6 +557,7 @@
         <div id="done-wrong-wrap"></div>
         <div class="redo-note hidden" id="redo-note"></div>
         <div class="done-btns">
+          <button class="btn-next-batch hidden" id="btn-next-batch" type="button">继续下一组</button>
           <button class="btn-wrong-practice hidden" id="btn-wrong-practice" type="button">只练错词</button>
           <button class="btn-again" id="btn-again" type="button">再练一轮（同样的词）</button>
           <button class="btn-home" id="btn-home" type="button">回首页换词库</button>
@@ -895,19 +925,68 @@ var BANKS = {
     var banksExpanded = false;
     var BANK_SHOW = 3; // 词库超过 3 个时先折叠，只露出前 3 个，点「展开」看全部
 
-    // 顶部「当前词本」卡：名称、本轮词数/词库总数、进度条、错题数、词库数都跟着选择走
+    /* ---------- 顺延进度：每个词库（按词性筛选）记住已默到第几个，不重复往后取词 ---------- */
+    var progressMap = {}; // "词库|词性" -> 已默完的个数（下次从这个数往后取）
+    var lastBatch = null; // 最近一组顺序练习 {bankKey,pos,count,startIndex,endIndex,total,order}
+    function progressKeyFor(bank, pos){ return bank + "|" + pos; }
+    function getProgress(bank, pos){
+      var v = progressMap[progressKeyFor(bank, pos)];
+      return (typeof v === "number") ? v : 0;
+    }
+    function setProgress(bank, pos, v){ progressMap[progressKeyFor(bank, pos)] = v; }
+    function filteredBankWords(bank, pos){
+      var all = BANKS[bank].words.map(wordObj);
+      if (pos !== "all") all = all.filter(function(w){ return posGroupOf(w.pos) === pos; });
+      return all;
+    }
+    function syncSegSel(id, attr, value){
+      var box = $(id);
+      if (!box) return;
+      var btns = box.querySelectorAll("button");
+      for (var i = 0; i < btns.length; i++){
+        btns[i].classList.toggle("sel", btns[i].getAttribute(attr) === String(value));
+      }
+    }
+
+    // 顶部「当前词本」卡：名称、已默进度（如 30/100）、下一组范围、进度条、错题数都跟着选择走
     function updateCurrentCard(){
       var b = BANKS[selBank];
       if (!b) return;
       $("cur-bank-name").textContent = b.name;
-      var all = b.words.map(wordObj);
-      if (selPos !== "all") all = all.filter(function(w){ return posGroupOf(w.pos) === selPos; });
+      var all = filteredBankWords(selBank, selPos);
       var total = all.length;
-      var round = (selCount === "all") ? total : Math.min(selCount, total);
+      var done = Math.min(getProgress(selBank, selPos), total);
+      var isSeq = selOrder === "seq";
+      var start = isSeq ? (done >= total && total > 0 ? 0 : done) : 0;
+      var round = total ? Math.min(selCount, total - start) : 0;
+      $("cur-done-count").textContent = done;
       $("cur-round").textContent = round;
       $("cur-total-words").textContent = total;
-      $("cur-bar-fill").style.width = total ? Math.round(round / total * 100) + "%" : "0%";
+      var nextEl = $("cur-next-range");
+      if (!total){
+        nextEl.textContent = "这一类暂时没有词";
+      } else if (!isSeq){
+        nextEl.textContent = "随机练习：每组随机抽 " + round + " 个";
+      } else if (done >= total){
+        nextEl.textContent = "已全部默完 · 下一组从第 1 个开始新一轮";
+      } else {
+        nextEl.textContent = "下一组：第 " + (start + 1) + "–" + (start + round) + " 个（剩 " + (total - done) + " 个没默）";
+      }
+      // 进度条 = 已默进度 done/total（如 30/100 就填到 30%）
+      $("cur-bar-fill").style.width = total ? Math.round(done / total * 100) + "%" : "0%";
       $("cur-bank-count").textContent = Object.keys(BANKS).length;
+      var pt = $("progress-text");
+      if (pt){
+        if (!isSeq){
+          pt.innerHTML = "现在是<b>随机练习</b>：每组随机抽词，可能重复。想一组组不重复往后默，切回「顺序练习」。";
+        } else if (total && done >= total){
+          pt.innerHTML = "这个词库已默 <b>" + done + " / " + total + "</b>，整本默完了。再点开始（或结束页的继续）会从第 1 个开始新一轮。";
+        } else {
+          pt.innerHTML = "已默 <b>" + done + " / " + total + "</b> · 下一组第 <b>" + (start + 1) + "–" + (start + round) + "</b> 个，每轮 <b>" + selCount + "</b> 个，不重复顺延；整本默完才从头循环。";
+        }
+      }
+      var rst = $("btn-reset-progress");
+      if (rst) rst.disabled = done === 0;
       var eb = ebWords().length;
       $("cur-eb-count").textContent = eb;
       var badge = $("eb-badge");
@@ -1024,8 +1103,12 @@ var BANKS = {
       });
     }
     bindSeg("seg-pos", "data-pos", function(v){ selPos = v; updateCurrentCard(); });
-    bindSeg("seg-order", "data-order", function(v){ selOrder = v; });
-    bindSeg("seg-count", "data-count", function(v){ selCount = (v === "all") ? "all" : parseInt(v, 10); updateCurrentCard(); });
+    bindSeg("seg-order", "data-order", function(v){ selOrder = v; updateCurrentCard(); });
+    bindSeg("seg-count", "data-count", function(v){ selCount = parseInt(v, 10); updateCurrentCard(); });
+    $("btn-reset-progress").addEventListener("click", function(){
+      setProgress(selBank, selPos, 0);
+      updateCurrentCard();
+    });
 
     function show(view){
       $("view-home").classList.toggle("hidden", view !== "home");
@@ -1047,8 +1130,10 @@ var BANKS = {
       $("redo-note").classList.add("hidden");
       session = {
         words: words, rows: [], doneCount: 0, goodCount: 0, sourceKey: sourceKey,
-        isRedo: !!opts.isRedo, modeLabel: opts.modeLabel || ""
+        isRedo: !!opts.isRedo, modeLabel: opts.modeLabel || "",
+        batch: opts.batch || null, isRandom: !!opts.isRandom
       };
+      if (session.batch) lastBatch = session.batch;
       var pm = $("pill-mode");
       if (session.modeLabel) { pm.textContent = session.modeLabel; pm.classList.remove("hidden"); }
       else pm.classList.add("hidden");
@@ -1070,13 +1155,46 @@ var BANKS = {
       }, 350);
     }
     function startFromHome(orderOverride){
-      var all = BANKS[selBank].words.map(wordObj);
-      if (selPos !== "all") all = all.filter(function(w){ return posGroupOf(w.pos) === selPos; });
+      var bank = selBank, pos = selPos;
+      var all = filteredBankWords(bank, pos);
       if (!all.length) return;
       var order = orderOverride || selOrder;
-      var words = (order === "rand") ? shuffle(all) : all.slice();
-      if (selCount !== "all") words = words.slice(0, selCount);
-      startSession(words, selBank);
+      if (order === "rand"){
+        var rwords = shuffle(all).slice(0, Math.min(selCount, all.length));
+        startSession(rwords, bank, { isRandom: true });
+        return;
+      }
+      // 顺序练习：从已默进度往后顺延取词，不重复；整本默完才从第 1 个开始新一轮
+      var total = all.length;
+      var done = getProgress(bank, pos);
+      var start = done >= total ? 0 : done;
+      var len = Math.min(selCount, total - start);
+      if (len <= 0) return;
+      var words = all.slice(start, start + len);
+      var batch = { bankKey: bank, pos: pos, count: selCount, startIndex: start, endIndex: start + len, total: total, order: "seq" };
+      startSession(words, bank, { batch: batch, modeLabel: "第 " + (start + 1) + "–" + (start + len) + " 个 · 共 " + total + " 个" });
+    }
+    // 结束页「继续下一组」：按最近一组所选的每轮数量，从没默过的地方接着取下一组
+    function startNextBatch(){
+      var batch = lastBatch;
+      if (!batch){ show("home"); return; }
+      // 同步首页选择到这一组用的词库／词性／每轮数量，首页进度显示也就对得上
+      selBank = batch.bankKey; selPos = batch.pos; selCount = batch.count; selOrder = "seq";
+      syncSegSel("seg-pos", "data-pos", selPos);
+      syncSegSel("seg-count", "data-count", selCount);
+      syncSegSel("seg-order", "data-order", selOrder);
+      var all = filteredBankWords(batch.bankKey, batch.pos);
+      var total = all.length;
+      if (!total) return;
+      var done = getProgress(batch.bankKey, batch.pos);
+      var start = done >= total ? 0 : done; // 整本默完 -> 从头开始新一轮循环
+      var len = Math.min(batch.count, total - start);
+      if (len <= 0) return;
+      var words = all.slice(start, start + len);
+      var nb = { bankKey: batch.bankKey, pos: batch.pos, count: batch.count, startIndex: start, endIndex: start + len, total: total, order: "seq" };
+      startSession(words, batch.bankKey, { batch: nb, modeLabel: "第 " + (start + 1) + "–" + (start + len) + " 个 · 共 " + total + " 个" });
+      renderBanks();
+      renderWordlist();
     }
     $("btn-start").addEventListener("click", function(){ startFromHome(); });
     $("btn-start-2").addEventListener("click", function(){ startFromHome(); });
@@ -1360,6 +1478,34 @@ var BANKS = {
       var wrongs = finished.rows.filter(function(r){ return !r.firstTry && !r.skipped; }).map(function(r){ return r.word; });
       var skippedCount = finished.rows.filter(function(r){ return r.skipped; }).length;
       var attempted = finished.words.length - skippedCount;
+      // 顺序组写完：进度顺延到这一组末尾（跳过的也算默过，不会再重复出现）；错词重练／随机组不推进度
+      if (finished.batch){
+        setProgress(finished.batch.bankKey, finished.batch.pos, finished.batch.endIndex);
+        lastBatch = finished.batch;
+      }
+      updateCurrentCard();
+      // 结束页「继续下一组」：按当前所选每轮数量取下一组没默过的词；整本默完则从头新一轮
+      var nbBtn = $("btn-next-batch");
+      var batchForNext = finished.batch || lastBatch;
+      if (finished.isRandom){
+        nbBtn.textContent = "继续 · 再来一组随机词（" + finished.words.length + " 个）";
+        nbBtn.classList.remove("hidden");
+        nbBtn.onclick = function(){ startFromHome("rand"); };
+      } else if (batchForNext && batchForNext.order === "seq"){
+        var totalN = batchForNext.total;
+        var doneN = Math.min(getProgress(batchForNext.bankKey, batchForNext.pos), totalN);
+        if (doneN >= totalN){
+          nbBtn.textContent = "整本默完了 · 从头开始新一轮（第 1–" + Math.min(batchForNext.count, totalN) + " 个）";
+        } else {
+          var lenN = Math.min(batchForNext.count, totalN - doneN);
+          nbBtn.textContent = "继续下一组 · 第 " + (doneN + 1) + "–" + (doneN + lenN) + " 个（剩 " + (totalN - doneN) + " 个没默）";
+        }
+        nbBtn.classList.remove("hidden");
+        nbBtn.onclick = function(){ startNextBatch(); };
+      } else {
+        nbBtn.classList.add("hidden");
+        nbBtn.onclick = null;
+      }
       // 错词自动收进首页错题本
       wrongs.forEach(ebAdd);
       renderErrorBook();
@@ -1417,7 +1563,7 @@ var BANKS = {
     }
     $("btn-again").addEventListener("click", function(){
       if (!session) return;
-      startSession(session.words.slice(), session.sourceKey, { isRedo: session.isRedo, modeLabel: session.modeLabel });
+      startSession(session.words.slice(), session.sourceKey, { isRedo: session.isRedo, modeLabel: session.modeLabel, batch: session.batch, isRandom: session.isRandom });
     });
     $("btn-home").addEventListener("click", function(){
       if (redoTimer) { clearTimeout(redoTimer); redoTimer = null; }
