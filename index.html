@@ -379,6 +379,11 @@
       .cur-next{ display:block; margin-top:2px; font-size:13.5px; color:var(--good-dark); font-weight:600; }
       .seg-count{ flex-wrap:wrap; border-radius:18px; }
       .seg-count button{ flex:1 1 21%; }
+      .count-more{
+        width:100%; margin-top:8px; background:var(--sheet); border:1.5px dashed var(--line-strong);
+        border-radius:var(--radius); font-size:14.5px; font-weight:500; color:var(--ink-soft);
+        min-height:42px; display:flex; align-items:center; justify-content:center; gap:6px;
+      }
       .btn-switch{
         flex:0 0 auto; min-height:40px; padding:0 6px; font-size:16px; font-weight:700;
         color:var(--good-dark); white-space:nowrap;
@@ -527,6 +532,7 @@
           <button type="button" data-count="60">60 个</button>
           <button type="button" data-count="100">100 个</button>
         </div>
+        <button class="count-more" id="count-more" type="button">▾ 更多数量</button>
         <div class="progress-note" id="progress-note">
           <span id="progress-text">顺序练习不重复：一组组往后顺延，整本默完才从头开始。</span>
           <button class="btn-reset-progress" id="btn-reset-progress" type="button">从头开始</button>
@@ -1104,7 +1110,26 @@ var BANKS = {
     }
     bindSeg("seg-pos", "data-pos", function(v){ selPos = v; updateCurrentCard(); });
     bindSeg("seg-order", "data-order", function(v){ selOrder = v; updateCurrentCard(); });
-    bindSeg("seg-count", "data-count", function(v){ selCount = parseInt(v, 10); updateCurrentCard(); });
+    bindSeg("seg-count", "data-count", function(v){
+      selCount = parseInt(v, 10);
+      countExpanded = false; // 选完自动收起，保持一行三个的干净样子
+      applyCountSeg();
+      updateCurrentCard();
+    });
+    /* 每轮个数默认折叠：只露前三个（10/20/30）；选中的是后面的数时，那个也留在外面，不会藏没 */
+    var countExpanded = false;
+    function applyCountSeg(){
+      var btns = $("seg-count").querySelectorAll("button");
+      for (var i = 0; i < btns.length; i++){
+        var showIt = countExpanded || i < 3 || btns[i].classList.contains("sel");
+        btns[i].classList.toggle("hidden", !showIt);
+      }
+      $("count-more").textContent = countExpanded ? "▴ 收起数量" : "▾ 更多数量";
+    }
+    $("count-more").addEventListener("click", function(){
+      countExpanded = !countExpanded;
+      applyCountSeg();
+    });
     $("btn-reset-progress").addEventListener("click", function(){
       setProgress(selBank, selPos, 0);
       updateCurrentCard();
@@ -1183,6 +1208,7 @@ var BANKS = {
       syncSegSel("seg-pos", "data-pos", selPos);
       syncSegSel("seg-count", "data-count", selCount);
       syncSegSel("seg-order", "data-order", selOrder);
+      applyCountSeg();
       var all = filteredBankWords(batch.bankKey, batch.pos);
       var total = all.length;
       if (!total) return;
@@ -1572,6 +1598,7 @@ var BANKS = {
       show("home");
     });
 
+    applyCountSeg();
     renderBanks();
     renderWordlist();
     renderErrorBook();
