@@ -152,20 +152,20 @@
       .row-answer.peeked{ color:var(--muted); }
       .row-answer.peeked .a-kanji{ text-decoration:underline dotted var(--line-strong); text-underline-offset:4px; }
 
-      .write-zone{
-        position:relative; margin-top:8px; height:112px;
-        border-bottom:2px solid #a9a9a2;
+      /* 系统手写输入框：拿 Apple Pencil 直接在框里写，iPad 系统把手写变成印刷字 */
+      .input-zone{ margin-top:8px; }
+      .write-input{
+        width:100%; height:68px; display:block;
+        font-family:"Noto Sans JP","Noto Sans SC",sans-serif;
+        font-size:30px; font-weight:500; color:var(--ink); letter-spacing:.05em;
+        background:#fbfbfa; border:none; border-bottom:2px solid #a9a9a2; border-radius:10px 10px 0 0;
+        padding:0 12px; outline:none; caret-color:var(--blue);
+        /* 输入框里要能正常放光标、改字，所以这里恢复文字选择（页面其它地方仍全局禁止，避免蓝色选区挡写字） */
+        -webkit-user-select:text; user-select:text; -webkit-touch-callout:default;
+        touch-action:manipulation;
       }
-      /* 双层画布：底层放写完的笔画，顶层只画正在写的这一笔 */
-      .write-zone canvas{ position:absolute; inset:0; display:block; width:100%; height:100%; touch-action:none; }
-      .write-zone .cv-live{ pointer-events:none; }
-      .cursor-bar{
-        position:absolute; left:1px; bottom:10px; width:2.5px; height:30px;
-        background:var(--blue); border-radius:2px; pointer-events:none;
-        animation:blink 1.1s steps(1) infinite;
-      }
-      @keyframes blink{ 0%,55%{ opacity:1; } 56%,100%{ opacity:0; } }
-      @media (prefers-reduced-motion: reduce){ .cursor-bar{ animation:none; } }
+      .write-input:focus{ border-bottom-color:var(--blue); background:#f3f7fd; }
+      .write-input::placeholder{ color:var(--muted); font-size:19px; font-weight:400; letter-spacing:0; }
 
       .row-tools{ display:flex; align-items:center; gap:8px; margin-top:10px; }
       .btn-mini{
@@ -221,7 +221,7 @@
       }
       @media (max-width:380px){
         .row-cn{ font-size:17px; }
-        .write-zone{ height:100px; }
+        .write-input{ height:60px; font-size:26px; }
         .btn-mini{ padding:0 10px; font-size:13px; }
       }
     </style>
@@ -230,7 +230,7 @@
     <main>
       <!-- ============ 首页 ============ -->
       <section id="view-home">
-        <p class="lead">一页就是一张单词清单：一行一个词，看中文，在行下面的横线上把整个词连着写出来——写完自动识别对错，对了变成印刷字，接着写下一行。</p>
+        <p class="lead">一页就是一张单词清单：一行一个词，看中文，拿 Apple Pencil 直接在行下面的输入框里把整个词写出来——iPad 系统会把手写当场变成印刷字，写对了这一行就完成，接着写下一行。</p>
 
         <p class="sec-label">选词库</p>
         <div class="bank-list" id="bank-list"></div>
@@ -252,7 +252,7 @@
         </div>
 
         <button class="btn-start" id="btn-start" type="button">开始默写</button>
-        <p class="home-note">整词写在一行里，假名、汉字都可以，拗音（きゃ・しゅ）也连着写；<br />写完停笔一会儿会自动识别，也可以点「✓ 写好了」马上识别；<br />认错了笔迹不会被清掉，留着改，或者撤销、清除重写；<br />不会写点行尾的眼睛看答案——看过的词要照着写对，但不算一次对。</p>
+        <p class="home-note">用 Apple Pencil 在框里写，假名、汉字都可以，拗音（きゃ・しゅ）也连着写；<br />写对了会自动跳到下一行，也可以点「✓ 写好了」马上对答案；<br />写错了直接在框里改，或用「删一字」「清除」重写；<br />不会写点行尾的眼睛看答案——看过的词要照着写对，但不算一次对。<br />如果笔写不出字（还没开日语手写）：打开 iPad「设置 → 通用 → 键盘 → 键盘 → 添加新键盘 → 日语」，勾选「手写」；<br />再确认「设置 → Apple Pencil」里的「随手写」是打开的，之后拿笔点进框里就能直接写。</p>
       </section>
 
       <!-- ============ 答题页：清单式 ============ -->
@@ -608,8 +608,6 @@ var BANKS = {
     var SPK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L13 19V5L7.5 9.5H4Z" fill="currentColor" stroke="none"/><path d="M16 9.2a4.2 4.2 0 0 1 0 5.6"/><path d="M18.4 6.8a7.6 7.6 0 0 1 0 10.4"/></svg>';
 
     var session = null; // { words:[wordObj], rows:[rowState], doneCount, goodCount, sourceKey }
-    var activePointer = null; // 正在落笔的 pointerId：手掌/第二根手指的触碰不许打断正在写的那一笔
-    var activeRow = null;
 
     function startSession(words, sourceKey){
       session = { words: words, rows: [], doneCount: 0, goodCount: 0, sourceKey: sourceKey };
@@ -622,10 +620,13 @@ var BANKS = {
       });
       show("quiz");
       updatePills();
-      // 视图显示后才能量到画布尺寸
-      requestAnimationFrame(function(){
-        session.rows.forEach(sizeRowCanvas);
-      });
+      // 第一行输入框先获得焦点，拿起笔点进去（或直接写）就能开始
+      setTimeout(function(){
+        var first = session && session.rows[0];
+        if (first && !first.done){
+          try { first.input.focus({ preventScroll: true }); } catch (e) { try { first.input.focus(); } catch (e2) {} }
+        }
+      }, 350);
     }
     $("btn-start").addEventListener("click", function(){
       var all = BANKS[selBank].words.map(wordObj);
@@ -662,9 +663,9 @@ var BANKS = {
           '</span>' +
         '</div>' +
         '<div class="row-answer jp hidden"><span class="a-kanji"></span> <span class="a-kana"></span></div>' +
-        '<div class="write-zone"><canvas class="cv-base"></canvas><canvas class="cv-live"></canvas><span class="cursor-bar"></span></div>' +
+        '<div class="input-zone"><input class="write-input jp" type="text" lang="ja" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="用笔在这里写整个词" aria-label="手写输入框" /></div>' +
         '<div class="row-tools">' +
-          '<button type="button" class="btn-mini btn-undo">↩ 撤销一笔</button>' +
+          '<button type="button" class="btn-mini btn-undo">⌫ 删一字</button>' +
           '<button type="button" class="btn-mini btn-clear">清除</button>' +
           '<button type="button" class="btn-check">✓ 写好了</button>' +
         '</div>' +
@@ -672,17 +673,10 @@ var BANKS = {
       el.querySelector(".row-cn").textContent = word.cn;
       var rs = {
         word: word, idx: idx, el: el,
-        canvas: el.querySelector(".cv-base"),
-        live: el.querySelector(".cv-live"),
-        ctx: null, lctx: null,
-        strokes: [], cur: null, drawing: false,
-        t0: 0, rect: null, raf: 0, pred: null,
-        cssW: 0, cssH: 0,
+        input: el.querySelector(".write-input"),
         done: false, peeked: false, manualFails: 0,
-        checking: false, timer: null, version: 0
+        timer: null, composing: false
       };
-      rs.ctx = rs.canvas.getContext("2d");
-      rs.lctx = rs.live.getContext("2d");
       wireRow(rs);
       return rs;
     }
@@ -726,288 +720,72 @@ var BANKS = {
       rs.el.querySelector(".btn-undo").addEventListener("click", function(){
         if (rs.done) return;
         if (rs.timer) { clearTimeout(rs.timer); rs.timer = null; }
-        if (rs.raf) { cancelAnimationFrame(rs.raf); rs.raf = 0; }
-        rs.strokes.pop();
-        rs.cur = null; rs.pred = null;
-        rs.version++;
-        if (!rs.strokes.length) rs.t0 = 0;
-        clearLive(rs);
-        redrawBase(rs);
+        var chars = Array.from(rs.input.value);
+        chars.pop();
+        rs.input.value = chars.join("");
         setStatus(rs, "", "");
+        try { rs.input.focus({ preventScroll: true }); } catch (e) {}
       });
       rs.el.querySelector(".btn-clear").addEventListener("click", function(){
         if (rs.done) return;
         if (rs.timer) { clearTimeout(rs.timer); rs.timer = null; }
-        if (rs.raf) { cancelAnimationFrame(rs.raf); rs.raf = 0; }
-        rs.strokes = [];
-        rs.cur = null; rs.pred = null; rs.drawing = false;
-        if (activeRow === rs) { activeRow = null; activePointer = null; }
-        rs.t0 = 0;
-        rs.version++;
-        clearLive(rs);
-        redrawBase(rs);
+        rs.input.value = "";
         setStatus(rs, "", "");
+        try { rs.input.focus({ preventScroll: true }); } catch (e) {}
       });
       rs.el.querySelector(".btn-check").addEventListener("click", function(){
         checkRow(rs, true);
       });
-      wireCanvas(rs);
+      wireInput(rs);
     }
 
-    /* ---------- 每行画布：在一条横线上整词连写 ---------- */
-    // 清掉 iOS 的文字选区（蓝色高亮会挡写字）
-    function clearTextSelection(){
-      try {
-        var sel = window.getSelection && window.getSelection();
-        if (sel && sel.rangeCount) sel.removeAllRanges();
-      } catch (e) {}
-    }
-    document.addEventListener("pointerdown", clearTextSelection, true);
-
-    function sizeRowCanvas(rs){
-      var r = rs.canvas.getBoundingClientRect();
-      if (!r.width) return;
-      var oldW = rs.cssW;
-      rs.cssW = r.width; rs.cssH = r.height;
-      rs.rect = null;
-      var dpr = window.devicePixelRatio || 1;
-      rs.canvas.width = Math.round(rs.cssW * dpr);
-      rs.canvas.height = Math.round(rs.cssH * dpr);
-      rs.live.width = rs.canvas.width;
-      rs.live.height = rs.canvas.height;
-      rs.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      rs.lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if (oldW && Math.abs(oldW - rs.cssW) > 1){
-        var ratio = rs.cssW / oldW;
-        rs.strokes.forEach(function(s){
-          s.xs = s.xs.map(function(v){ return v * ratio; });
-        });
-      }
-      redrawBase(rs);
-      clearLive(rs);
-    }
-    function inkStyle(ctx){
-      ctx.strokeStyle = "#23262b";
-      ctx.lineWidth = 3.6;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-    }
-    // 一条完整的平滑路径：中间采样点用二次曲线穿过，最后一段直接连到最后一个采样点（笔尖处），墨迹不拖尾
-    function strokePath(ctx, s){
-      var n = s.xs.length;
-      if (!n) return;
-      ctx.beginPath();
-      if (n === 1){
-        ctx.moveTo(s.xs[0], s.ys[0]);
-        ctx.lineTo(s.xs[0] + 0.1, s.ys[0] + 0.1);
-      } else {
-        ctx.moveTo(s.xs[0], s.ys[0]);
-        for (var i = 1; i < n - 1; i++){
-          var mx = (s.xs[i] + s.xs[i + 1]) / 2;
-          var my = (s.ys[i] + s.ys[i + 1]) / 2;
-          ctx.quadraticCurveTo(s.xs[i], s.ys[i], mx, my);
-        }
-        ctx.lineTo(s.xs[n - 1], s.ys[n - 1]);
-      }
-      ctx.stroke();
-    }
-    // 底层：只重画已完成的笔画（撤销/清除/改尺寸时才调用，写字过程中从不碰它）
-    function redrawBase(rs){
-      rs.ctx.clearRect(0, 0, rs.cssW, rs.cssH);
-      inkStyle(rs.ctx);
-      rs.strokes.forEach(function(s){ if (s !== rs.cur) strokePath(rs.ctx, s); });
-      rs.el.querySelector(".cursor-bar").style.display = rs.strokes.length ? "none" : "block";
-    }
-    function clearLive(rs){
-      rs.lctx.clearRect(0, 0, rs.cssW, rs.cssH);
-    }
-    // 顶层：正在写的这一笔每帧整笔重画，路径直达笔尖；浏览器的预测点也画上（只画不存，不进识别数据）
-    function drawLiveFrame(rs){
-      rs.raf = 0;
-      clearLive(rs);
-      if (!rs.cur) return;
-      inkStyle(rs.lctx);
-      strokePath(rs.lctx, rs.cur);
-      if (rs.pred && rs.pred.length){
-        var ctx = rs.lctx;
-        var n = rs.cur.xs.length;
-        ctx.beginPath();
-        ctx.moveTo(rs.cur.xs[n - 1], rs.cur.ys[n - 1]);
-        for (var i = 0; i < rs.pred.length; i++) ctx.lineTo(rs.pred[i].x, rs.pred[i].y);
-        ctx.stroke();
-      }
-    }
-    function queueLive(rs){
-      if (rs.raf) return;
-      rs.raf = requestAnimationFrame(function(){ drawLiveFrame(rs); });
-    }
-    function wireCanvas(rs){
-      var pad = rs.canvas;
-      function pos(e){
-        // 画布位置只在落笔/滚动/改尺寸时量一次，移动中不反复量布局，免得拖慢每一帧
-        if (!rs.rect) rs.rect = pad.getBoundingClientRect();
-        return { x: e.clientX - rs.rect.left, y: e.clientY - rs.rect.top };
-      }
-      pad.addEventListener("pointerdown", function(e){
+    /* ---------- 每行输入框：系统手写输入（随手写 / 日语手写键盘） ---------- */
+    // 输入框是普通文本框：iPad 的「随手写」和日语手写键盘直接把手写变成印刷字填进来，
+    // 流畅度和识别都是系统级的，页面只负责拿框里的字对答案。
+    function wireInput(rs){
+      var input = rs.input;
+      input.addEventListener("input", function(){
         if (rs.done) return;
-        if (activePointer !== null) return; // 已有一笔在写（可能在别的行）：手掌/第二指的触碰一律忽略
         if (rs.timer) { clearTimeout(rs.timer); rs.timer = null; }
-        e.preventDefault();
-        clearTextSelection();
-        try { pad.setPointerCapture(e.pointerId); } catch (err) {}
-        rs.rect = pad.getBoundingClientRect();
-        rs.drawing = true;
-        activePointer = e.pointerId;
-        activeRow = rs;
-        if (!rs.strokes.length) rs.t0 = performance.now();
-        var p = pos(e);
-        rs.cur = { xs: [p.x], ys: [p.y], ts: [Math.max(0, Math.round(performance.now() - rs.t0))] };
-        rs.strokes.push(rs.cur);
-        rs.version++;
-        rs.pred = null;
-        rs.el.querySelector(".cursor-bar").style.display = "none";
-        queueLive(rs);
+        setStatus(rs, "", "");
+        if (rs.composing) return; // 键盘组字还没上屏，等组字结束再对
+        scheduleAutoCheck(rs);
       });
-      pad.addEventListener("pointermove", function(e){
-        if (!rs.drawing || !rs.cur) return;
-        if (e.pointerId !== activePointer) return;
-        e.preventDefault();
-        var evts = [e];
-        if (e.getCoalescedEvents){
-          var co = e.getCoalescedEvents();
-          if (co && co.length) evts = co;
-        }
-        for (var n = 0; n < evts.length; n++){
-          var p = pos(evts[n]);
-          var lastX = rs.cur.xs[rs.cur.xs.length - 1];
-          var lastY = rs.cur.ys[rs.cur.ys.length - 1];
-          if (Math.hypot(p.x - lastX, p.y - lastY) < 1.0) continue;
-          rs.cur.xs.push(p.x);
-          rs.cur.ys.push(p.y);
-          rs.cur.ts.push(Math.max(0, Math.round(performance.now() - rs.t0)));
-        }
-        rs.pred = null;
-        try {
-          if (e.getPredictedEvents){
-            var pr = e.getPredictedEvents();
-            if (pr && pr.length){
-              rs.pred = [];
-              for (var k = 0; k < pr.length; k++) rs.pred.push(pos(pr[k]));
-            }
-          }
-        } catch (err) {}
-        queueLive(rs);
+      input.addEventListener("compositionstart", function(){ rs.composing = true; });
+      input.addEventListener("compositionend", function(){
+        rs.composing = false;
+        scheduleAutoCheck(rs);
       });
-      function end(e){
-        if (e && activePointer !== null && e.pointerId !== activePointer) return;
-        var was = rs.drawing;
-        rs.drawing = false;
-        if (activeRow === rs) { activeRow = null; activePointer = null; }
-        if (rs.raf) { cancelAnimationFrame(rs.raf); rs.raf = 0; }
-        if (was && rs.cur){
-          // 抬笔：把这一笔按同一条路径盖到底层，顶层清空——抬笔前后笔画形状完全一致，不跳不变形
-          inkStyle(rs.ctx);
-          strokePath(rs.ctx, rs.cur);
-          rs.cur = null;
-          rs.pred = null;
-          clearLive(rs);
-          rs.el.querySelector(".cursor-bar").style.display = rs.strokes.length ? "none" : "block";
+      input.addEventListener("keydown", function(e){
+        if (e.key === "Enter"){
+          e.preventDefault();
+          checkRow(rs, true);
         }
-        // 停笔 2 秒后整词自动识别一次：只是看看写对没有，认错了什么都不动，笔迹原样留着
-        if (was && !rs.done && rs.strokes.length){
-          if (rs.timer) clearTimeout(rs.timer);
-          rs.timer = setTimeout(function(){ checkRow(rs, false); }, 2000);
-        }
-      }
-      pad.addEventListener("pointerup", end);
-      pad.addEventListener("pointercancel", end);
-    }
-    // 页面一滚动，缓存的画布位置就失效，下次落笔/移动时重新量
-    window.addEventListener("scroll", function(){
-      if (!session) return;
-      session.rows.forEach(function(rs){ rs.rect = null; });
-    }, { passive: true });
-    var resizeTimer = null;
-    window.addEventListener("resize", function(){
-      if (!session || $("view-quiz").classList.contains("hidden")) return;
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(function(){
-        session.rows.forEach(function(rs){ if (!rs.done) sizeRowCanvas(rs); });
-      }, 150);
-    });
-
-    /* ---------- 整词识别（Google 手写） ---------- */
-    function recognizeWord(rs){
-      var ink = rs.strokes.map(function(s){
-        return [s.xs.map(function(v){ return Math.round(v); }),
-                s.ys.map(function(v){ return Math.round(v); }),
-                s.ts.slice()];
-      });
-      var body = {
-        options: "enable_pre_space",
-        requests: [{
-          writing_guide: { writing_area_width: Math.round(rs.cssW), writing_area_height: Math.round(rs.cssH) },
-          ink: ink,
-          language: "ja"
-        }]
-      };
-      var ctrl = ("AbortController" in window) ? new AbortController() : null;
-      var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 8000) : null;
-      return fetch("https://inputtools.google.com/request?itc=ja-t-i0-handwrit&app=translate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-        signal: ctrl ? ctrl.signal : undefined
-      }).then(function(res){
-        if (timer) clearTimeout(timer);
-        if (!res.ok) throw new Error("http " + res.status);
-        return res.json();
-      }).then(function(data){
-        try {
-          var cands = data[1][0][1];
-          if (Array.isArray(cands) && cands.length) return cands;
-        } catch (e) {}
-        return null;
       });
     }
+    // 写完停一会儿自动对一次：对了直接完成这一行；没对上只给个提示，不算错、不清框，可能只是还没写完
+    function scheduleAutoCheck(rs){
+      if (rs.done || !session) return;
+      if (rs.timer) clearTimeout(rs.timer);
+      rs.timer = setTimeout(function(){ checkRow(rs, false); }, 900);
+    }
 
+    /* ---------- 对答案：框里的字 vs 目标词（汉字写法、假名读法都算） ---------- */
     function checkRow(rs, manual){
-      if (rs.done || rs.checking || !rs.strokes.length || !session) return;
+      if (rs.done || !session) return;
       if (rs.timer) { clearTimeout(rs.timer); rs.timer = null; }
-      rs.checking = true;
-      var ver = rs.version;
-      if (manual) setStatus(rs, "正在识别…", "");
-      recognizeWord(rs).then(function(cands){
-        rs.checking = false;
-        if (!session || rs.done) return;
-        if (rs.version !== ver){
-          // 识别期间她又动了笔：这次结果作废，等停笔后按新笔迹再认
-          if (!rs.drawing && rs.strokes.length){
-            rs.timer = setTimeout(function(){ checkRow(rs, false); }, 1200);
-          }
-          return;
-        }
-        if (!cands){
-          if (manual) setStatus(rs, "识别没成功，检查一下网络，再点一次「写好了」", "err");
-          return;
-        }
-        var hit = null;
-        for (var i = 0; i < cands.length; i++){
-          if (matchWhole(cands[i], rs.word)) { hit = cands[i]; break; }
-        }
-        if (hit) { completeRow(rs); return; }
-        var guess = normalize(cands[0]);
-        if (manual){
-          rs.manualFails++;
-          setStatus(rs, "识别成「" + guess + "」，还不是这个词——笔迹留着呢，改一改再点「写好了」，或清除重写", "err");
-        } else {
-          // 自动识别没对上不算错、不清屏：可能只是还没写完
-          setStatus(rs, "识别： " + guess + "（写完点「✓ 写好了」确认）", "");
-        }
-      }).catch(function(){
-        rs.checking = false;
-        if (manual && session && !rs.done) setStatus(rs, "识别没成功，检查一下网络，再点一次「写好了」", "err");
-      });
+      var value = rs.input.value;
+      if (!normalize(value)){
+        if (manual) setStatus(rs, "先在框里把整个词写出来，再点「写好了」", "");
+        return;
+      }
+      if (matchWhole(value, rs.word)) { completeRow(rs); return; }
+      if (manual){
+        rs.manualFails++;
+        setStatus(rs, "现在写的是「" + normalize(value) + "」，还不是这个词——在框里改一改再点「写好了」，或清除重写", "err");
+      } else {
+        setStatus(rs, "现在是「" + normalize(value) + "」，写完点「✓ 写好了」确认", "");
+      }
     }
 
     function completeRow(rs){
@@ -1020,7 +798,8 @@ var BANKS = {
       rs.el.classList.add("done");
       var answerEl = rs.el.querySelector(".row-answer");
       answerEl.classList.remove("hidden", "peeked");
-      rs.el.querySelector(".write-zone").classList.add("hidden");
+      rs.input.disabled = true;
+      rs.el.querySelector(".input-zone").classList.add("hidden");
       rs.el.querySelector(".row-tools").classList.add("hidden");
       setStatus(rs, firstTry ? "✓ 正确" : "✓ 写对了（这个词看过答案或改过，不算一次对，结束时会进错词表）", "ok");
       updatePills();
@@ -1028,6 +807,7 @@ var BANKS = {
       if (next){
         setTimeout(function(){
           next.el.scrollIntoView({ block: "center", behavior: "smooth" });
+          try { next.input.focus({ preventScroll: true }); } catch (e) {}
         }, 250);
       } else {
         setTimeout(finishSession, 800);
