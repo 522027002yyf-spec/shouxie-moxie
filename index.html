@@ -172,7 +172,7 @@
       .pad-tools{ display:flex; gap:10px; margin-top:12px; max-width:400px; margin-left:auto; margin-right:auto; }
       .btn-tool{
         flex:1; background:var(--surface); border:1.5px solid var(--line-strong); border-radius:12px;
-        font-size:16px; font-weight:500; min-height:50px;
+        font-size:15px; font-weight:500; min-height:50px; padding:0 4px; white-space:nowrap;
       }
       .btn-tool:active{ background:#eef6f2; }
       .btn-look{
@@ -299,7 +299,7 @@
         </div>
 
         <button class="btn-start" id="btn-start" type="button">开始默写</button>
-        <p class="home-note">同一个字写错两次，会直接提示这个字的正确答案，照着写对了再继续；<br />不会写可以看答案，看完要照着答案写一遍才进下一题。</p>
+        <p class="home-note">同一个字写错两次，会直接提示这个字的正确答案，照着写对了再继续；<br />不会写可以看答案，看完要照着答案写一遍才进下一题；<br />已经写进格子的字写错了，点「删上一个字」就能删掉重写。</p>
       </section>
 
       <!-- ============ 答题页 ============ -->
@@ -341,6 +341,7 @@
         <div id="write-area">
           <div class="pad-tools">
             <button class="btn-tool" id="btn-undo" type="button">↩ 撤销一笔</button>
+            <button class="btn-tool" id="btn-delchar" type="button">⌫ 删上一个字</button>
             <button class="btn-tool" id="btn-clear" type="button">清除重写</button>
           </div>
         </div>
@@ -605,6 +606,7 @@
     var recogEpoch = 0;      // 识别代次：切题/进重写时自增，让在途的旧识别结果作废
     var charStrikes = 0;     // 当前这个字（或拗音组合）连续写错的次数：满 2 次就提示这个字的答案
     var teachUnit = null;    // 单字提示中：{channel:"kana"|"kanji", text:"しゅ", len:2}，照着写对才解除
+    var pendingAccept = null; // 拗音待确认：已识别对的字先压住不落格，等一小会儿看她是否接着写小假名（{hit, timer, epoch}）
 
     function $(id){ return document.getElementById(id); }
     function wordObj(a){ return { kanji:a[0], kana:a[1], cn:a[2] }; }
@@ -713,6 +715,7 @@
       recogEpoch++;
       charStrikes = 0;
       teachUnit = null;
+      cancelPendingAccept();
       if (recogTimer) { clearTimeout(recogTimer); recogTimer = null; }
       clearPad();
       $("feedback").innerHTML = "";
@@ -752,28 +755,58 @@
     var strokes = [];      // [{xs:[], ys:[], ts:[]}]
     var curStroke = null;
     var drawing = false;
-    var lastMid = null;
     var t0 = 0;
+    var cssW = 0, cssH = 0;   // 画布 CSS 尺寸（缓存，避免每帧量布局造成卡顿）
+    var drawnPts = 0;         // 当前笔已经画到第几个点（增量绘制用）
+    var lastMidPt = null;     // 当前笔上一个平滑中点（增量绘制用）
 
     function sizeCanvas(){
       var r = pad.getBoundingClientRect();
+      cssW = r.width; cssH = r.height;
       var dpr = window.devicePixelRatio || 1;
       var old = strokes;
-      pad.width = Math.round(r.width * dpr);
-      pad.height = Math.round(r.height * dpr);
+      pad.width = Math.round(cssW * dpr);
+      pad.height = Math.round(cssH * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       strokes = old;
       redraw();
     }
-    function redraw(){
-      var r = pad.getBoundingClientRect();
-      ctx.clearRect(0, 0, r.width, r.height);
+    function inkStyle(){
       ctx.strokeStyle = "#23262b";
       ctx.lineWidth = 5;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
+    }
+    function redraw(){
+      ctx.clearRect(0, 0, cssW, cssH);
+      inkStyle();
       strokes.forEach(drawStroke);
       $("canvas-hint").style.display = strokes.length ? "none" : "flex";
+    }
+    // 写字时只画新多出来的那一小段，不整屏重绘——整屏重绘在 iPad 上跟不上笔尖，就是「不丝滑」的来源
+    function drawLive(){
+      if (!curStroke) return;
+      inkStyle();
+      var xs = curStroke.xs, ys = curStroke.ys;
+      if (drawnPts === 0){
+        ctx.beginPath();
+        ctx.moveTo(xs[0], ys[0]);
+        ctx.lineTo(xs[0] + 0.1, ys[0] + 0.1);
+        ctx.stroke();
+        lastMidPt = { x: xs[0], y: ys[0] };
+        drawnPts = 1;
+      }
+      while (drawnPts < xs.length){
+        var i = drawnPts;
+        var mx = (xs[i - 1] + xs[i]) / 2;
+        var my = (ys[i - 1] + ys[i]) / 2;
+        ctx.beginPath();
+        ctx.moveTo(lastMidPt.x, lastMidPt.y);
+        ctx.quadraticCurveTo(xs[i - 1], ys[i - 1], mx, my);
+        ctx.stroke();
+        lastMidPt = { x: mx, y: my };
+        drawnPts++;
+      }
     }
     function drawStroke(s){
       if (!s.xs.length) return;
@@ -800,6 +833,8 @@
       if (judged) return;
       // 识别在途时也绝不能吞掉这一笔：照常记笔迹，识别结果回来时发现笔迹变了会自动作废、按新笔迹重识
       if (recogTimer) { clearTimeout(recogTimer); recogTimer = null; }
+      // 拗音待确认中又落笔 = 她正接着写小假名：压住的结果作废，笔迹留着，等写完把整个组合一起认
+      cancelPendingAccept();
       e.preventDefault();
       clearTextSelection();
       pad.setPointerCapture(e.pointerId);
@@ -809,27 +844,39 @@
       curStroke = { xs: [p.x], ys: [p.y], ts: [Math.max(0, Math.round(performance.now() - t0))] };
       strokes.push(curStroke);
       inkVersion++;
-      lastMid = p;
+      drawnPts = 0;
+      lastMidPt = null;
       $("canvas-hint").style.display = "none";
-      redraw();
+      drawLive();
     });
     pad.addEventListener("pointermove", function(e){
       if (!drawing || !curStroke) return;
       e.preventDefault();
-      var p = padPos(e);
-      var lastX = curStroke.xs[curStroke.xs.length - 1];
-      var lastY = curStroke.ys[curStroke.ys.length - 1];
-      if (Math.hypot(p.x - lastX, p.y - lastY) < 1.5) return;
-      curStroke.xs.push(p.x);
-      curStroke.ys.push(p.y);
-      curStroke.ts.push(Math.max(0, Math.round(performance.now() - t0)));
-      // 增量平滑绘制（整笔重绘开销小，直接重绘保证平滑）
-      redraw();
+      // 一帧里笔尖经过的中间点浏览器会合并掉，只用最后一个点笔画就会发涩、拐角发尖；
+      // 把合并的点全取出来，线条才跟得上笔尖
+      var evts = [e];
+      if (e.getCoalescedEvents){
+        var co = e.getCoalescedEvents();
+        if (co && co.length) evts = co;
+      }
+      for (var n = 0; n < evts.length; n++){
+        var p = padPos(evts[n]);
+        var lastX = curStroke.xs[curStroke.xs.length - 1];
+        var lastY = curStroke.ys[curStroke.ys.length - 1];
+        if (Math.hypot(p.x - lastX, p.y - lastY) < 1.2) continue;
+        curStroke.xs.push(p.x);
+        curStroke.ys.push(p.y);
+        curStroke.ts.push(Math.max(0, Math.round(performance.now() - t0)));
+      }
+      drawLive();
     });
     function endStroke(){
       var wasDrawing = drawing;
       drawing = false;
       curStroke = null;
+      drawnPts = 0;
+      lastMidPt = null;
+      if (wasDrawing) redraw(); // 抬笔时整笔定稿一次（补上增量绘制没画的收尾段）
       // 停笔约 0.3 秒后，自动识别刚写的这个字
       if (wasDrawing && !judged && !recognizing && strokes.length){
         if (recogTimer) clearTimeout(recogTimer);
@@ -843,13 +890,22 @@
       strokes = [];
       curStroke = null;
       drawing = false;
+      drawnPts = 0;
+      lastMidPt = null;
       t0 = 0;
       inkVersion++;
       redraw();
     }
+    function cancelPendingAccept(){
+      if (pendingAccept){
+        clearTimeout(pendingAccept.timer);
+        pendingAccept = null;
+      }
+    }
     $("btn-clear").addEventListener("click", function(){
       if (judged) return;
       if (recogTimer) { clearTimeout(recogTimer); recogTimer = null; }
+      cancelPendingAccept();
       // 已经写了、识别也没对上、又主动清掉重写——这一次算这个字没写对（单字提示中除外）
       if (pendingFail && strokes.length && !teachUnit){
         if (!rewriteMode) charMistakes++;
@@ -865,10 +921,30 @@
     $("btn-undo").addEventListener("click", function(){
       if (judged) return;
       if (recogTimer) { clearTimeout(recogTimer); recogTimer = null; }
+      cancelPendingAccept();
       strokes.pop();
       inkVersion++;
       if (!strokes.length) { t0 = 0; pendingFail = false; }
       redraw();
+    });
+    // 删掉上一个已经写进格子的字，连同进度一起退回去重写（识别误收、或自己发现写错时用）
+    $("btn-delchar").addEventListener("click", function(){
+      if (judged || !session || !writtenChars.length) return;
+      if (recogTimer) { clearTimeout(recogTimer); recogTimer = null; }
+      cancelPendingAccept();
+      var last = writtenChars.pop();
+      kanaPos -= last.kLen;
+      kanjiPos -= last.jLen;
+      kanaAlive = last.kanaAlive;
+      kanjiAlive = last.kanjiAlive;
+      teachUnit = null;
+      $("char-teach").classList.add("hidden");
+      charStrikes = 0;
+      pendingFail = false;
+      lastFailChar = "";
+      clearPad();
+      renderWritten();
+      setCharStatus("删掉了上一个字「" + last.text + "」——重新写这个字", "");
     });
     var resizeTimer = null;
     window.addEventListener("resize", function(){
@@ -882,6 +958,13 @@
       return s.replace(/[ァ-ヶ]/g, function(ch){
         return String.fromCharCode(ch.charCodeAt(0) - 0x60);
       });
+    }
+    // 小假名和大假名在手写里只差写得大小，识别引擎经常分不清（单独写 ょ 认成 よ 是常事）。
+    // 比对时把小假名折成对应的大假名：写 ょ 被认成 よ、或把 ょ 写得偏大，都算对上。
+    var SMALL_TO_BIG = { "ゃ":"や", "ゅ":"ゆ", "ょ":"よ", "ぁ":"あ", "ぃ":"い", "ぅ":"う", "ぇ":"え", "ぉ":"お", "っ":"つ", "ゎ":"わ" };
+    function kanaKey(ch){
+      var h = kataToHira(ch || "");
+      return SMALL_TO_BIG[h] || h;
     }
     function normalize(s){
       return (s || "").toLowerCase().replace(/[\s　]+/g, "").replace(/[。、．,.・「」『』（）()]/g, "");
@@ -905,8 +988,9 @@
       var rem = expectedArr.slice(pos);
       if (cArr.length > rem.length) return 0;
       for (var i = 0; i < cArr.length; i++){
-        var e = isKana ? kataToHira(rem[i]) : rem[i];
-        if (cArr[i] !== e) return 0;
+        var c = isKana ? kanaKey(cArr[i]) : cArr[i];
+        var e = isKana ? kanaKey(rem[i]) : rem[i];
+        if (c !== e) return 0;
       }
       return cArr.length;
     }
@@ -969,7 +1053,7 @@
       writtenChars.forEach(function(ch){
         var s = document.createElement("span");
         s.className = "slot";
-        s.textContent = ch;
+        s.textContent = ch.text;
         box.appendChild(s);
       });
     }
@@ -1036,6 +1120,19 @@
           setCharStatus("照着上面提示的「" + teachUnit.text + "」写一遍", "err");
           return;
         }
+        if (hit && shouldHoldForYoon(hit)){
+          // 拗音：她刚写的这个字后面还跟着小假名（し→ゅ）。先别急着落格清屏——
+          // 等一小会儿，她要是接着在这个格子里写小假名，落笔时压住的结果作废，
+          // 写完把「しゅ」整个组合一起认；她要是没再写，时间到自动落格。
+          var holdHit = hit, holdEpoch = recogEpoch;
+          pendingAccept = { hit: holdHit, epoch: holdEpoch, timer: setTimeout(function(){
+            pendingAccept = null;
+            if (judged || !session || holdEpoch !== recogEpoch) return;
+            acceptChar(holdHit);
+          }, 700) };
+          setCharStatus("这个字对了——拗音的小假名（ゃゅょ）也连着写进这个格子，写完一起认", "ok");
+          return;
+        }
         if (hit) acceptChar(hit);
         else if (!pendingFail){
           // 第一次没对上：很可能只是笔画还没写完（多笔画的字中途停顿会被误判）。
@@ -1069,7 +1166,16 @@
         showSelfEval("识别服务连不上，看答案自己评一下");
       });
     }
+    // 下一个要写的假名是小假名（拗音的后半）时，刚识别对的字先压住不落格
+    function shouldHoldForYoon(hit){
+      if (teachUnit) return false;
+      if (!hit.kLen) return false;
+      var kc = kanaChars();
+      var next = kc[kanaPos + hit.kLen];
+      return !!(next && SMALL_KANA.indexOf(next) >= 0);
+    }
     function acceptChar(hit){
+      cancelPendingAccept();
       pendingFail = false;
       lastFailChar = "";
       charStrikes = 0; // 写对了，连错计数清零
@@ -1077,6 +1183,9 @@
         teachUnit = null;
         $("char-teach").classList.add("hidden");
       }
+      // 落格前把双通道状态存下来，「删上一个字」时原样退回
+      var prevKanaAlive = kanaAlive;
+      var prevKanjiAlive = kanjiAlive;
       var display;
       if (hit.kLen && hit.jLen){
         display = kanaChars().slice(kanaPos, kanaPos + hit.kLen).join(""); // 两通道同字（如只有假名的词）
@@ -1091,7 +1200,7 @@
         kanjiPos += hit.jLen;
         kanaAlive = false;
       }
-      writtenChars.push(display);
+      writtenChars.push({ text: display, kLen: hit.kLen || 0, jLen: hit.jLen || 0, kanaAlive: prevKanaAlive, kanjiAlive: prevKanjiAlive });
       renderWritten();
       clearPad();
       if (wordComplete()){
@@ -1201,6 +1310,7 @@
       teachUnit = null;
       pendingFail = false;
       if (recogTimer) { clearTimeout(recogTimer); recogTimer = null; }
+      cancelPendingAccept();
       clearPad();
       renderWritten();
       $("feedback").innerHTML = "";
