@@ -599,6 +599,8 @@
     var recognizing = false; // 正在识别当前字
     var recogTimer = null;   // 停笔后自动识别的计时器
     var pendingFail = false; // 当前字的笔迹已识别过一次但没对上（可能只是还没写完，不清屏、不算错，等补完笔画再识别）
+    var inkVersion = 0;      // 笔迹版本号：识别在途时只要又写了/改了笔迹就自增，返回的旧结果一律作废重识（否则识别期间落的笔会被吞掉）
+    var lastFailChar = "";   // 上一次没对上时识别出的字：下一次猜的字和它不一样，说明这个字还没写完，不算错
     var rewriteMode = false; // 看过整词答案后的重写模式：照着答案把整词写对才进下一题（不计分）
     var recogEpoch = 0;      // 识别代次：切题/进重写时自增，让在途的旧识别结果作废
     var charStrikes = 0;     // 当前这个字（或拗音组合）连续写错的次数：满 2 次就提示这个字的答案
@@ -706,6 +708,7 @@
       charMistakes = 0;
       recognizing = false;
       pendingFail = false;
+      lastFailChar = "";
       rewriteMode = false;
       recogEpoch++;
       charStrikes = 0;
@@ -794,7 +797,8 @@
       return { x: e.clientX - r.left, y: e.clientY - r.top };
     }
     pad.addEventListener("pointerdown", function(e){
-      if (judged || recognizing) return;
+      if (judged) return;
+      // 识别在途时也绝不能吞掉这一笔：照常记笔迹，识别结果回来时发现笔迹变了会自动作废、按新笔迹重识
       if (recogTimer) { clearTimeout(recogTimer); recogTimer = null; }
       e.preventDefault();
       clearTextSelection();
@@ -804,6 +808,7 @@
       var p = padPos(e);
       curStroke = { xs: [p.x], ys: [p.y], ts: [Math.max(0, Math.round(performance.now() - t0))] };
       strokes.push(curStroke);
+      inkVersion++;
       lastMid = p;
       $("canvas-hint").style.display = "none";
       redraw();
@@ -839,10 +844,11 @@
       curStroke = null;
       drawing = false;
       t0 = 0;
+      inkVersion++;
       redraw();
     }
     $("btn-clear").addEventListener("click", function(){
-      if (judged || recognizing) return;
+      if (judged) return;
       if (recogTimer) { clearTimeout(recogTimer); recogTimer = null; }
       // 已经写了、识别也没对上、又主动清掉重写——这一次算这个字没写对（单字提示中除外）
       if (pendingFail && strokes.length && !teachUnit){
@@ -857,9 +863,10 @@
       clearPad();
     });
     $("btn-undo").addEventListener("click", function(){
-      if (judged || recognizing) return;
+      if (judged) return;
       if (recogTimer) { clearTimeout(recogTimer); recogTimer = null; }
       strokes.pop();
+      inkVersion++;
       if (!strokes.length) { t0 = 0; pendingFail = false; }
       redraw();
     });
@@ -970,17 +977,27 @@
       return (kanaAlive && kanaPos >= kanaChars().length) ||
              (kanjiAlive && kanjiPos >= kanjiChars().length);
     }
+    // 识别在途时笔迹又变了（用户没等结果就接着写）：旧结果作废，等停笔后按当前完整笔迹重新识别
+    function scheduleRecheck(){
+      if (drawing) return; // 还在写：抬笔时 endStroke 会安排识别
+      if (judged || !session || !strokes.length) return;
+      if (recogTimer) clearTimeout(recogTimer);
+      recogTimer = setTimeout(recognizeCurrentChar, 250);
+    }
     function recognizeCurrentChar(){
       recogTimer = null;
       if (judged || recognizing || !strokes.length || !session) return;
+      if (drawing) return; // 笔还落在纸上：抬笔后 endStroke 会重新安排
       if (wordComplete()) return;
       var w = current();
       var epoch = recogEpoch;
+      var ver = inkVersion;
       recognizing = true;
       setCharStatus("正在识别这个字…", "");
       recognize().then(function(cands){
         recognizing = false;
         if (epoch !== recogEpoch) return; // 期间已切题或进了重写，这次结果作废
+        if (ver !== inkVersion) { scheduleRecheck(); return; } // 识别期间又落了新笔画：这次结果作废，按完整笔迹重识
         if (!session || session.words[session.idx] !== w) return; // 已切题
         if (judged) return; // 已打开看答案自评
         if (!cands || !cands.length){
@@ -1024,12 +1041,24 @@
           // 第一次没对上：很可能只是笔画还没写完（多笔画的字中途停顿会被误判）。
           // 不清屏、不算错，保留笔迹，等用户补完笔画后拿完整笔迹再识别一次。
           pendingFail = true;
-          setCharStatus("识别到的是「" + (firstCharOf(cands[0]) || "？") + "」，还没对上——没写完就继续写完，写错了点「清除重写」", "");
+          lastFailChar = firstCharOf(cands[0]);
+          setCharStatus("识别到的是「" + (lastFailChar || "？") + "」，还没对上——没写完就继续写完，写错了点「清除重写」", "");
         }
-        else wrongCharAttempt(firstCharOf(cands[0]));
+        else {
+          var fc = firstCharOf(cands[0]);
+          if (!teachUnit && fc && lastFailChar && fc !== lastFailChar){
+            // 两次识别猜出来的字都不一样，说明这个字还没写完、笔画还在变（写完的字读数是稳定的）：
+            // 不清屏、不算错，留着笔迹等她写完再识别——视频里「終」写一半被清屏就是这里误判
+            lastFailChar = fc;
+            setCharStatus("识别到的是「" + fc + "」，还没对上——没写完就继续写完，写错了点「清除重写」", "");
+          } else {
+            wrongCharAttempt(fc);
+          }
+        }
       }).catch(function(){
         recognizing = false;
         if (epoch !== recogEpoch) return;
+        if (ver !== inkVersion) { scheduleRecheck(); return; } // 识别期间又落了新笔画：不弹自评锁画布，等停笔后重识
         if (!session || session.words[session.idx] !== w) return;
         if (judged) return;
         if (rewriteMode || teachUnit){
@@ -1042,6 +1071,7 @@
     }
     function acceptChar(hit){
       pendingFail = false;
+      lastFailChar = "";
       charStrikes = 0; // 写对了，连错计数清零
       if (teachUnit){
         teachUnit = null;
@@ -1073,6 +1103,7 @@
     }
     function wrongCharAttempt(recogChar){
       pendingFail = false;
+      lastFailChar = "";
       if (teachUnit){
         // 单字提示中写错：不计数、不给新提示，照着提示再写
         clearPad();
