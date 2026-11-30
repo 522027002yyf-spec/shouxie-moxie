@@ -559,7 +559,7 @@
             <li>点眼睛看答案、点喇叭听读音都算用了提示：这个词不算一次对，会进错题本，写完后自动重练一遍。</li>
             <li>喇叭是日本母语者真人发音，少数没录音的词（そろそろ・おしまい・だるい・にこにこ）暂时用设备语音。</li>
             <li>输入框只认笔：手掌、手指碰到框不会弹键盘、也不会跳出粘贴菜单，放心把手压在屏幕上写；只有用笔点进框才会开始输入。</li>
-            <li>答对一个词，会自动把它的发音读一遍。觉得真人录音难听，在首页「发音用哪个声音」里换成「设备语音」，就用你装的 Kyoko 高级音色读，点喇叭和自动读都会跟着换。</li>
+            <li>答对一个词，会自动把它的发音读一遍。觉得真人录音难听，在首页「发音用哪个声音」里换成「设备语音」，就用 iPad 里的日语声音读，点喇叭和自动读都会跟着换。想要全部词都是男声：先去 iPad「设置 → 辅助功能 → 朗读内容 → 声音 → 日语」下载男声 Otoya（选增强版），页面会自动优先用他。</li>
           </ul>
         </div>
       </section>
@@ -1422,9 +1422,15 @@ var BANKS = {
         u.lang = "ja-JP";
         u.rate = 0.85;
         var voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+        var firstJa = null;
         for (var i = 0; i < voices.length; i++){
-          if (voices[i].lang && voices[i].lang.indexOf("ja") === 0){ u.voice = voices[i]; break; }
+          if (voices[i].lang && voices[i].lang.indexOf("ja") === 0){
+            if (!firstJa) firstJa = voices[i];
+            // 她喜欢男声：设备里装了日语男声 Otoya 就优先用他，全部词一个声音
+            if (voices[i].name && voices[i].name.indexOf("Otoya") >= 0){ u.voice = voices[i]; firstJa = null; break; }
+          }
         }
+        if (firstJa) u.voice = firstJa;
         // iOS 上 cancel() 之后立刻 speak() 偶尔会把这句吞掉没声音，隔一拍再发声
         setTimeout(function(){ try { window.speechSynthesis.speak(u); } catch (e) {} }, 60);
       } catch (e) {}
