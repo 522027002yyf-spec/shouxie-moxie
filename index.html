@@ -529,6 +529,12 @@
           <button type="button" data-order="rand">随机练习</button>
         </div>
 
+        <p class="sec-label">发音用哪个声音（答对后也会自动读一遍）</p>
+        <div class="seg" id="seg-voice">
+          <button type="button" data-voice="real" class="sel">真人录音</button>
+          <button type="button" data-voice="device">设备语音</button>
+        </div>
+
         <p class="sec-label">每轮默多少个（自己挑）</p>
         <div class="seg seg-count" id="seg-count">
           <button type="button" data-count="10">10 个</button>
@@ -553,6 +559,7 @@
             <li>点眼睛看答案、点喇叭听读音都算用了提示：这个词不算一次对，会进错题本，写完后自动重练一遍。</li>
             <li>喇叭是日本母语者真人发音，少数没录音的词（そろそろ・おしまい・だるい・にこにこ）暂时用设备语音。</li>
             <li>输入框只认笔：手掌、手指碰到框不会弹键盘、也不会跳出粘贴菜单，放心把手压在屏幕上写；只有用笔点进框才会开始输入。</li>
+            <li>答对一个词，会自动把它的发音读一遍。觉得真人录音难听，在首页「发音用哪个声音」里换成「设备语音」，就用你装的 Kyoko 高级音色读，点喇叭和自动读都会跟着换。</li>
           </ul>
         </div>
       </section>
@@ -1047,6 +1054,7 @@ var BANKS = {
     var selOrder = "seq";
     var selCount = 20;
     var selPos = "all";
+    var selVoice = "real";
     var wlFilter = "all";
     var bankQuery = "";
     var banksExpanded = false;
@@ -1231,6 +1239,7 @@ var BANKS = {
     }
     bindSeg("seg-pos", "data-pos", function(v){ selPos = v; updateCurrentCard(); });
     bindSeg("seg-order", "data-order", function(v){ selOrder = v; updateCurrentCard(); });
+    bindSeg("seg-voice", "data-voice", function(v){ selVoice = v; });
     bindSeg("seg-count", "data-count", function(v){
       selCount = parseInt(v, 10);
       countExpanded = false; // 选完自动收起，保持一行三个的干净样子
@@ -1421,6 +1430,7 @@ var BANKS = {
       } catch (e) {}
     }
     function playPronunciation(word, btn){
+      if (selVoice === "device"){ speakFallback(word); return; } // 她在首页选了设备语音：全部用设备里的日语声音读
       if (word.audioKanji === ""){ speakFallback(word); return; } // 词库里标了暂无真人录音的词
       var ak = word.audioKanji || word.kanji;
       var an = word.audioKana || word.kana;
@@ -1594,6 +1604,7 @@ var BANKS = {
       rs.el.querySelector(".input-zone").classList.add("hidden");
       rs.el.querySelector(".row-tools").classList.add("hidden");
       setStatus(rs, firstTry ? "✓ 正确" : "✓ 写对了（用了提示或改过，不算一次对，会进错题本，全部写完后重练一遍）", "ok");
+      playPronunciation(rs.word, rs.el.querySelector(".btn-spk")); // 答对了：自动把这个词的发音读一遍，顺手记住读音
       updatePills();
       advanceToNext();
     }
