@@ -529,12 +529,6 @@
           <button type="button" data-order="rand">随机练习</button>
         </div>
 
-        <p class="sec-label">发音用哪个声音（答对后也会自动读一遍）</p>
-        <div class="seg" id="seg-voice">
-          <button type="button" data-voice="real" class="sel">真人录音</button>
-          <button type="button" data-voice="device">设备语音</button>
-        </div>
-
         <p class="sec-label">每轮默多少个（自己挑）</p>
         <div class="seg seg-count" id="seg-count">
           <button type="button" data-count="10">10 个</button>
@@ -593,6 +587,7 @@
       </section>
     </main>
 
+    <script src="voice-clips.js"></script>
     <script>
     "use strict";
     /* 词条格式：[汉字写法, 假名读法, 中文意思, 词性, (真人发音查词用汉字, 假名)]；只有假名的词，汉字字段 = 假名本身；第 5 项为 "" 表示该词暂无真人录音 */
@@ -1054,7 +1049,7 @@ var BANKS = {
     var selOrder = "seq";
     var selCount = 20;
     var selPos = "all";
-    var selVoice = "real";
+    var selVoice = "custom"; // 发音统一用给她定制的女声（voice-clips.js），没有录到的词才退回真人录音
     var wlFilter = "all";
     var bankQuery = "";
     var banksExpanded = false;
@@ -1239,7 +1234,6 @@ var BANKS = {
     }
     bindSeg("seg-pos", "data-pos", function(v){ selPos = v; updateCurrentCard(); });
     bindSeg("seg-order", "data-order", function(v){ selOrder = v; updateCurrentCard(); });
-    bindSeg("seg-voice", "data-voice", function(v){ selVoice = v; });
     bindSeg("seg-count", "data-count", function(v){
       selCount = parseInt(v, 10);
       countExpanded = false; // 选完自动收起，保持一行三个的干净样子
@@ -1436,7 +1430,25 @@ var BANKS = {
       } catch (e) {}
     }
     function playPronunciation(word, btn){
-      if (selVoice === "device"){ speakFallback(word); return; } // 她在首页选了设备语音：全部用设备里的日语声音读
+      // 定制女声：这个词有给她单独录的发音就用它（全部词一个声音），没有才往下退回真人录音
+      var clip = (window.VOICE_CLIPS || {})[word.kanji + "|" + word.kana];
+      if (clip){
+        try {
+          if (!pronAudio) pronAudio = new Audio();
+          var ca = pronAudio;
+          if (ca._btn && ca._btn !== btn) ca._btn.classList.remove("playing");
+          ca.pause();
+          ca._btn = btn; ca._fellBack = false;
+          if (btn) btn.classList.add("playing");
+          ca.onloadedmetadata = null;
+          ca.onerror = function(){ if (btn) btn.classList.remove("playing"); };
+          ca.onended = function(){ if (btn) btn.classList.remove("playing"); };
+          ca.src = "data:audio/mpeg;base64," + clip;
+          var cp = ca.play();
+          if (cp && cp.catch) cp.catch(function(){ if (btn) btn.classList.remove("playing"); });
+        } catch (e) {}
+        return;
+      }
       if (word.audioKanji === ""){ speakFallback(word); return; } // 词库里标了暂无真人录音的词
       var ak = word.audioKanji || word.kanji;
       var an = word.audioKana || word.kana;
