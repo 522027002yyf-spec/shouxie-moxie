@@ -185,8 +185,9 @@
         font-size:30px; font-weight:500; color:var(--ink); letter-spacing:.05em;
         background:#fbfbfa; border:none; border-bottom:2px solid #a9a9a2; border-radius:10px 10px 0 0;
         padding:0 12px; outline:none; caret-color:var(--blue);
-        /* 输入框里要能正常放光标、改字，所以这里恢复文字选择（页面其它地方仍全局禁止，避免蓝色选区挡写字） */
-        -webkit-user-select:text; user-select:text; -webkit-touch-callout:default;
+        /* 输入框里要能正常放光标、改字，所以这里恢复文字选择（页面其它地方仍全局禁止，避免蓝色选区挡写字）；
+           长按菜单关掉：手掌误触/久压时不再弹出「粘贴/选择」菜单（放光标用笔点，改字用删一字/清除） */
+        -webkit-user-select:text; user-select:text; -webkit-touch-callout:none;
         touch-action:manipulation;
       }
       .write-input:focus{ border-bottom-color:var(--blue); background:#f3f7fd; }
@@ -551,6 +552,7 @@
             <li>笔写不出字（还没开日语手写）：打开 iPad「设置 → 通用 → 键盘 → 键盘 → 添加新键盘 → 日语」，勾选「手写」；再确认「设置 → Apple Pencil」里的「随手写」是打开的，之后拿笔点进框里就能直接写。</li>
             <li>点眼睛看答案、点喇叭听读音都算用了提示：这个词不算一次对，会进错题本，写完后自动重练一遍。</li>
             <li>喇叭是日本母语者真人发音，少数没录音的词（そろそろ・おしまい・だるい・にこにこ）暂时用设备语音。</li>
+            <li>输入框只认笔：手掌、手指碰到框不会弹键盘、也不会跳出粘贴菜单，放心把手压在屏幕上写；只有用笔点进框才会开始输入。</li>
           </ul>
         </div>
       </section>
@@ -1523,6 +1525,16 @@ var BANKS = {
     // 流畅度和识别都是系统级的，页面只负责拿框里的字对答案。
     function wireInput(rs){
       var input = rs.input;
+      // 输入框只认笔：手掌/手指碰到框不聚焦、不弹键盘、不跳菜单、不动光标；只有笔（或鼠标）点才聚焦。
+      // 手指的 pointerdown / touchstart 一律拦下；笔的 touch 是 stylus，不拦。
+      input.addEventListener("pointerdown", function(e){
+        if (e.pointerType === "touch") e.preventDefault();
+      });
+      input.addEventListener("touchstart", function(e){
+        var t = e.touches && e.touches[0];
+        if (t && t.touchType === "direct") e.preventDefault();
+      }, { passive: false });
+      input.addEventListener("contextmenu", function(e){ e.preventDefault(); });
       input.addEventListener("input", function(){
         if (rs.done) return;
         if (rs.timer) { clearTimeout(rs.timer); rs.timer = null; }
